@@ -1,0 +1,84 @@
+{
+  "domain": "social_interaction",
+  "dataset_version": "1.0.0",
+  "source_reference": "CDC Learn the Signs. Act Early. Parent Tips (https://www.cdc.gov/act-early/milestones/)",
+  "non_therapy_notice": "Parent-guided developmental support activity. Not a substitute for professional behavioral or developmental therapy.",
+  "activities": [
+    {
+      "activity_id": "soc_0_11_peekaboo_mirror",
+      "title": "Peek-a-Boo & Mirror Smiles",
+      "description": "Play gentle peek-a-boo and mirror games to build joyful shared smiles and social anticipation.",
+      "developmental_domain": "social_interaction",
+      "suitable_age_range_months": [0, 11],
+      "objective": "Encourage social smiling, name response, and shared emotional joy.",
+      "required_materials": ["Soft cloth or hands", "Shatterproof baby mirror (optional)"],
+      "step_by_step_instructions": [
+        "Sit face-to-face with your baby in a softly lit room.",
+        "Cover your face briefly with your hands or a soft cloth and say 'Where is Mama/Dada?'",
+        "Uncover with a gentle smile and say 'Peek-a-boo!'",
+        "Say your baby's name softly and celebrate when they look toward you or smile."
+      ],
+      "estimated_duration_minutes": 8,
+      "safety_guidance": "Never leave cloths over a baby's face; keep mirror shatterproof and supervised.",
+      "source_reference": "CDC Learn the Signs. Act Early. (2-9 months social/emotional tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "soc_12_23_roll_ball_turns",
+      "title": "Roll-the-Ball Turn Taking",
+      "description": "Sit on the floor and take turns rolling a soft ball back and forth while cheering.",
+      "developmental_domain": "social_interaction",
+      "suitable_age_range_months": [12, 23],
+      "objective": "Develop back-and-forth social play, shared attention, and gesture imitation.",
+      "required_materials": ["1 soft medium-sized ball"],
+      "step_by_step_instructions": [
+        "Sit across from your child on a mat or rug.",
+        "Call your child's name, make a playful sound, and gently roll the ball to them.",
+        "Hold out your open hands and say 'My turn!' to invite them to roll it back.",
+        "Clap and cheer together each time the ball goes back and forth."
+      ],
+      "estimated_duration_minutes": 10,
+      "safety_guidance": "Clear sharp objects from the floor area.",
+      "source_reference": "CDC Learn the Signs. Act Early. (12-18 months social/emotional tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "soc_24_35_pretend_tea_play",
+      "title": "Simple Pretend Play & Emotion Naming",
+      "description": "Pretend to feed a teddy bear or doll while naming feelings like happy, sad, or sleepy.",
+      "developmental_domain": "social_interaction",
+      "suitable_age_range_months": [24, 35],
+      "objective": "Foster imaginative play, empathy awareness, and shared social routines.",
+      "required_materials": ["Plush toy or doll", "Toy cup and spoon"],
+      "step_by_step_instructions": [
+        "Invite your toddler to care for a favorite stuffed toy.",
+        "Model pretend actions: 'Teddy is hungry! Let's feed Teddy.'",
+        "Name feelings gently: 'Oh, Teddy fell down and looks sad. Let's give Teddy a hug.'",
+        "Follow your child's play ideas and take turns."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Use age-safe toys without small detachable parts.",
+      "source_reference": "CDC Learn the Signs. Act Early. (24-30 months social/emotional tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "soc_36_60_board_game_turns",
+      "title": "Take-Turns Helper & Cooperative Game",
+      "description": "Play a simple turn-taking game or do a small helper chore together such as sorting socks.",
+      "developmental_domain": "social_interaction",
+      "suitable_age_range_months": [36, 60],
+      "objective": "Practice waiting for turns, following simple shared rules, and cooperative helping.",
+      "required_materials": ["Simple matching cards, blocks, or clean laundry socks"],
+      "step_by_step_instructions": [
+        "Set up a short game where you and your child take turns placing a block or matching a pair.",
+        "Clearly model turn-taking language: 'Now it's your turn, then my turn.'",
+        "Praise patience, kindness, and teamwork rather than winning.",
+        "Talk about how sharing and helping make playtime fun for everyone."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Keep games brief and encouraging to avoid frustration.",
+      "source_reference": "CDC Learn the Signs. Act Early. (3-5 years social/emotional tips)",
+      "dataset_version": "1.0.0"
+    }
+  ]
+}

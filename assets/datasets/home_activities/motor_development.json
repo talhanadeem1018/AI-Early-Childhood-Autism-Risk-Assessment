@@ -1,0 +1,83 @@
+{
+  "domain": "motor_development",
+  "dataset_version": "1.0.0",
+  "source_reference": "CDC Learn the Signs. Act Early. & WHO Physical Activity Guidelines (https://www.cdc.gov/act-early/milestones/)",
+  "non_therapy_notice": "Parent-guided developmental play activity. Not physical or occupational therapy.",
+  "activities": [
+    {
+      "activity_id": "mot_0_11_tummy_reach",
+      "title": "Supervised Tummy Time & Reach",
+      "description": "Place safe toys just within reach during awake supervised tummy time to build neck and arm strength.",
+      "developmental_domain": "motor_development",
+      "suitable_age_range_months": [0, 11],
+      "objective": "Support head control, rolling, pushing up, and reaching coordination.",
+      "required_materials": ["Clean soft floor mat", "1-2 soft baby-safe toys"],
+      "step_by_step_instructions": [
+        "Lay your awake baby on a firm, clean floor mat on their tummy.",
+        "Lie down face-to-face at eye level and smile or talk warmly.",
+        "Place a soft toy just in front of their hands to invite reaching.",
+        "Keep sessions brief (3-5 minutes at a time) and repeat a few times daily."
+      ],
+      "estimated_duration_minutes": 10,
+      "safety_guidance": "Always supervise tummy time on a firm flat surface; never on high beds or sofas.",
+      "source_reference": "CDC Learn the Signs. Act Early. & WHO Infants < 1 year physical activity guidance",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "mot_12_23_stack_and_scribble",
+      "title": "Block Stacking & Thick Crayon Scribbles",
+      "description": "Practice stacking large blocks and scribbling freely on paper to build hand-eye coordination.",
+      "developmental_domain": "motor_development",
+      "suitable_age_range_months": [12, 23],
+      "objective": "Strengthen pincer grasp, finger control, and bilateral hand coordination.",
+      "required_materials": ["4-6 large toddler blocks", "Paper taped to table", "Thick washable crayons"],
+      "step_by_step_instructions": [
+        "Show your child how to stack two blocks and invite them to add a third.",
+        "Tape a sheet of paper to a low table or floor so it does not slide.",
+        "Offer a thick washable crayon and demonstrate making big lines and dots.",
+        "Let them explore freely with supervision."
+      ],
+      "estimated_duration_minutes": 12,
+      "safety_guidance": "Supervise crayon use so crayons are not put in the mouth.",
+      "source_reference": "CDC Learn the Signs. Act Early. (12-18 months motor tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "mot_24_35_kick_jump_play",
+      "title": "Active Ball Kick & Two-Foot Frog Jump",
+      "description": "Enjoy active outdoor or hallway play kicking a soft ball and hopping like a frog.",
+      "developmental_domain": "motor_development",
+      "suitable_age_range_months": [24, 35],
+      "objective": "Develop balance, running coordination, kicking, and jumping with both feet.",
+      "required_materials": ["Soft lightweight ball", "Open floor or yard space"],
+      "step_by_step_instructions": [
+        "Clear a safe open space free of sharp furniture corners.",
+        "Place a soft ball on the floor and take turns kicking it gently.",
+        "Play 'frog jump': hold hands first if needed and jump together with both feet.",
+        "Turn the activity into playful daily movement."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Ensure non-slip footwear or bare feet on a safe surface.",
+      "source_reference": "CDC Learn the Signs. Act Early. & WHO 1-2 years physical activity guidance",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "mot_36_60_catch_and_thread",
+      "title": "Large Ball Catch & Bead Stringing",
+      "description": "Combine active throwing/catching of a large ball with calm fine-motor bead threading.",
+      "developmental_domain": "motor_development",
+      "suitable_age_range_months": [36, 60],
+      "objective": "Refine gross-motor catching/hopping and fine-motor finger dexterity.",
+      "required_materials": ["Large soft playground ball", "Large wooden beads or rigatoni pasta", "Shoelace"],
+      "step_by_step_instructions": [
+        "Stand 1-2 meters apart and gently toss a large soft ball for your child to catch.",
+        "Practice balancing or hopping on one foot for a few seconds.",
+        "Sit down afterwards and string large beads onto a shoelace with a knotted end."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Use large beads only with direct supervision.",
+      "source_reference": "CDC Learn the Signs. Act Early. (3-5 years motor tips)",
+      "dataset_version": "1.0.0"
+    }
+  ]
+}

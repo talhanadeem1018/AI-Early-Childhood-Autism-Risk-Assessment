@@ -1,0 +1,84 @@
+{
+  "domain": "communication",
+  "dataset_version": "1.0.0",
+  "source_reference": "CDC Learn the Signs. Act Early. Parent Tips (https://www.cdc.gov/act-early/milestones/)",
+  "non_therapy_notice": "Parent-guided developmental support activity. Not a substitute for speech-language pathology or clinical therapy.",
+  "activities": [
+    {
+      "activity_id": "comm_0_11_serve_return_babble",
+      "title": "Talk, Sing & Serve-and-Return Cooing",
+      "description": "Respond warmly to your baby's coos, babbles, and facial expressions as if having a real conversation.",
+      "developmental_domain": "communication",
+      "suitable_age_range_months": [0, 11],
+      "objective": "Encourage early vocal turn-taking, sound imitation, and caregiver-child communication bonding.",
+      "required_materials": ["None (face-to-face quiet space)"],
+      "step_by_step_instructions": [
+        "Hold or sit facing your baby at eye level about 20-30 cm away.",
+        "When your baby makes a sound (coo, babble, or squeal), smile and repeat the sound back warmly.",
+        "Pause for 3-5 seconds to give your baby time to respond with another sound or expression.",
+        "Sing simple rhymes slowly while keeping expressive eye and face contact."
+      ],
+      "estimated_duration_minutes": 10,
+      "safety_guidance": "Ensure the baby is comfortably supported in a safe seated or lying position.",
+      "source_reference": "CDC Learn the Signs. Act Early. (2-9 months parent tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "comm_12_23_name_and_point",
+      "title": "Name Everyday Objects & Picture Books",
+      "description": "Point to familiar objects and pictures while speaking clearly in short, friendly phrases.",
+      "developmental_domain": "communication",
+      "suitable_age_range_months": [12, 23],
+      "objective": "Build receptive and expressive vocabulary and encourage pointing to share or request.",
+      "required_materials": ["Sturdy picture board book", "2-3 familiar household toys (cup, ball, spoon)"],
+      "step_by_step_instructions": [
+        "Sit together with a simple picture book or a few safe everyday objects.",
+        "Point to one item and name it clearly: 'Look, a red ball!'",
+        "Ask simple questions like 'Where is the cup?' and celebrate when your child looks or points.",
+        "Wait patiently when your child tries to imitate sounds or single words and expand gently ('Ball! Yes, big ball!')."
+      ],
+      "estimated_duration_minutes": 12,
+      "safety_guidance": "Use child-safe board books and toys larger than choking-hazard size.",
+      "source_reference": "CDC Learn the Signs. Act Early. (12-18 months parent tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "comm_24_35_two_word_expansion",
+      "title": "Two-Word Expansion During Play",
+      "description": "Turn your toddler's single words or gestures into gentle two- to three-word phrases during daily routines.",
+      "developmental_domain": "communication",
+      "suitable_age_range_months": [24, 35],
+      "objective": "Support combining words into short meaningful phrases and following simple two-step directions.",
+      "required_materials": ["Favorite toys or snack items"],
+      "step_by_step_instructions": [
+        "During play or snack time, wait for your child to point or say a word such as 'milk' or 'car'.",
+        "Repeat the word and add one helpful word: 'More milk?' or 'Fast car!'",
+        "Offer simple choices ('Do you want the blue cup or yellow cup?') instead of anticipating everything.",
+        "Practice playful two-step requests like 'Pick up the block and put it in the box.'"
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Keep instructions playful without pressuring or testing the child.",
+      "source_reference": "CDC Learn the Signs. Act Early. (24-30 months parent tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "comm_36_60_story_retell",
+      "title": "Interactive Story Time & Back-and-Forth Chat",
+      "description": "Read a short story together and invite your child to predict what happens next or talk about their day.",
+      "developmental_domain": "communication",
+      "suitable_age_range_months": [36, 60],
+      "objective": "Strengthen multi-turn conversation, storytelling, and 'who/what/where/why' comprehension.",
+      "required_materials": ["Age-appropriate illustrated storybook"],
+      "step_by_step_instructions": [
+        "Choose a quiet screen-free spot and read a short picture story together.",
+        "Pause after key pages and ask open questions: 'What do you think happens next?' or 'How does the character feel?'",
+        "Encourage at least 2-3 back-and-forth turns on the same topic.",
+        "Ask your child to retell a favorite part in their own words."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Adapt pace to your child's comfort and attention span.",
+      "source_reference": "CDC Learn the Signs. Act Early. (3-5 years parent tips)",
+      "dataset_version": "1.0.0"
+    }
+  ]
+}

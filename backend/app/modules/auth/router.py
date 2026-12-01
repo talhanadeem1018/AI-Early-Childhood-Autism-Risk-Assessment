@@ -17,7 +17,8 @@ async def register(request: RegisterRequest):
     try:
         response = register_parent(
             email=request.email,
-            password=request.password
+            password=request.password,
+            full_name=request.full_name,
         )
 
         user = response.user
@@ -27,6 +28,24 @@ async def register(request: RegisterRequest):
                 status_code=400,
                 detail="Registration could not be completed."
             )
+
+        # Best effort: the profile row is also created on the first profile
+        # read, so a not-yet-applied migration must not block registration.
+        cleaned_name = (request.full_name or "").strip()
+        if cleaned_name:
+            try:
+                from app.supabase_client import supabase as admin_client
+
+                admin_client.table("parent_profiles").upsert(
+                    {
+                        "id": str(user.id),
+                        "email": user.email,
+                        "full_name": cleaned_name,
+                    },
+                    on_conflict="id",
+                ).execute()
+            except Exception:
+                logging.exception("Parent profile row could not be created")
 
         return {
             "success": True,
@@ -91,6 +110,9 @@ async def get_my_profile(
         "message": "Authenticated parent verified successfully.",
         "data": {
             "user_id": str(current_parent.id),
-            "email": current_parent.email
+            "email": current_parent.email,
+            "full_name": (getattr(current_parent, "user_metadata", None) or {}).get(
+                "full_name"
+            ),
         }
     }

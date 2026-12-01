@@ -1,0 +1,12 @@
+{
+  "dataset_id": "cdc_milestones",
+  "title": "CDC Learn the Signs. Act Early. Developmental Milestones (0-60 Months)",
+  "source_organization": "Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/act-early/milestones/",
+  "version": "2022 Revised Checklists (checked 2026-11-27)",
+  "retrieved_at": "2026-11-27",
+  "license_status": "U.S. Federal Government public domain text (17 U.S.C. 105). Attribution required; CDC logo/marks not used; no federal endorsement implied.",
+  "age_range_months": [0, 60],
+  "purpose": "Developmental milestone monitoring reference showing skills most children (75% or more) demonstrate by each age.",
+  "clinical_validation": "Developmental monitoring reference only. Not a standalone diagnostic or validated autism screening instrument."
+}

@@ -1,0 +1,12 @@
+{
+  "dataset_id": "who_screen_time_under_5",
+  "title": "WHO Guidelines on Physical Activity, Sedentary Behaviour and Sleep for Children Under 5 Years of Age",
+  "source_organization": "World Health Organization (WHO)",
+  "source_url": "https://www.who.int/publications/i/item/9789241550536",
+  "version": "2019 Edition (ISBN 978-92-4-155053-6)",
+  "retrieved_at": "2026-11-27",
+  "license_status": "Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO (CC BY-NC-SA 3.0 IGO). Non-commercial use with attribution; WHO logo not used; no WHO endorsement implied.",
+  "age_range_months": [0, 60],
+  "purpose": "Reference limits for daily sedentary screen time by child age, used strictly for neutral parental awareness alerts.",
+  "clinical_validation": "Published public health guidelines (WHO 2019). Excessive screen time alerts are informational only and do not state or imply that screen time causes autism or any developmental disorder."
+}

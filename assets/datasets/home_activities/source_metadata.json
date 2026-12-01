@@ -1,0 +1,13 @@
+{
+  "dataset_id": "nurturesteps_home_activities",
+  "title": "Parent-Guided Early Childhood Home Development Activities (0-60 Months)",
+  "source_organization": "CDC 'Learn the Signs. Act Early.' (Parent Tips) & WHO/UNICEF Nurturing Care Framework",
+  "source_url": "https://www.cdc.gov/act-early/milestones/",
+  "secondary_reference_url": "https://www.who.int/publications/i/item/9789241550536",
+  "version": "1.0.0",
+  "retrieved_at": "2026-11-27",
+  "license_status": "Activity descriptions adapted from U.S. Federal Government public domain CDC Act Early parent tips (17 U.S.C. 105) and WHO public health nurturing-care principles (CC BY-NC-SA 3.0 IGO). Attribution included; no official endorsement implied.",
+  "age_range_months": [0, 60],
+  "purpose": "Parent-guided home developmental play and interaction activities across communication, social interaction, attention, motor development, and general development.",
+  "clinical_validation": "Parent-guided developmental support only. Not professional therapy, ABA, speech therapy, or medical treatment."
+}

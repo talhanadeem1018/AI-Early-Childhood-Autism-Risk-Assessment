@@ -1,102 +1,91 @@
+from datetime import date, timedelta
+
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.modules.assessment.age_calculator import add_months
 
 client = TestClient(app)
 
 
 def test_health():
-    r = client.get("/health")
-    assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
 
 
-def test_age_bands():
-    r = client.get("/api/v1/assessment/age-bands")
-    assert r.status_code == 200
-    assert len(r.json()) == 5
+def test_root():
+    assert client.get("/").status_code == 200
 
 
-def test_questionnaire_by_age():
-    r = client.get("/api/v1/assessment/questionnaire", params={"age_months": 20})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["age_band"]["id"] == "12_23m"
-    assert body["total_questions"] == 12
-    assert body["answer_choices"] == ["usually", "sometimes", "rarely", "not_sure"]
-    assert "diagnosis" in body["disclaimer"].lower()
-
-
-def test_questionnaire_by_dob():
-    r = client.get("/api/v1/assessment/questionnaire", params={"date_of_birth": "2020-01-01"})
-    assert r.status_code in (200, 422)  # depends on today's date; must never be 500
-
-
-def test_questionnaire_requires_age_or_dob():
-    assert client.get("/api/v1/assessment/questionnaire").status_code == 422
-
-
-def test_questionnaire_age_out_of_range():
-    assert client.get("/api/v1/assessment/questionnaire", params={"age_months": 100}).status_code == 422
-
-
-def _full_answers(age_months, healthy=True):
-    q = client.get("/api/v1/assessment/questionnaire", params={"age_months": age_months}).json()
-    from app.modules.assessment import questions as qb
-
-    out = []
-    for item in q["questions"]:
-        pol = qb.get_question(item["id"]).polarity
-        if healthy:
-            ans = "usually" if pol == "skill" else "rarely"
-        else:
-            ans = "rarely" if pol == "skill" else "usually"
-        out.append({"question_id": item["id"], "answer": ans})
-    return out
-
-
-def test_full_flow_healthy():
-    r = client.post("/api/v1/assessment/score", json={"age_months": 20, "answers": _full_answers(20, True)})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["concern_level"] == "low"
-    assert body["status"] == "complete"
-    assert len(body["domains"]) == 5
-
-
-def test_full_flow_concerning():
-    r = client.post("/api/v1/assessment/score", json={"age_months": 20, "answers": _full_answers(20, False)})
-    body = r.json()
-    assert r.status_code == 200
-    assert body["concern_level"] == "high"
-    assert body["consultation"]["recommended"] is True
-    assert len(body["guidance"]) >= 1
-    assert body["disclaimer"]
-
-
-def test_score_bad_question_id_422():
-    r = client.post(
-        "/api/v1/assessment/score",
-        json={"age_months": 20, "answers": [{"question_id": "bad", "answer": "usually"}]},
+def _calculate_age(date_of_birth):
+    return client.post(
+        "/api/v1/assessment/calculate-age",
+        params={"date_of_birth": date_of_birth.isoformat()},
     )
-    assert r.status_code == 422
 
 
-def test_score_bad_answer_value_422():
-    r = client.post(
-        "/api/v1/assessment/score",
-        json={"age_months": 20, "answers": [{"question_id": "12_23m_com1", "answer": "maybe"}]},
+def test_calculate_age_zero_months():
+    response = _calculate_age(date.today())
+    assert response.status_code == 200
+    assert response.json()["data"]["total_months"] == 0
+    assert response.json()["data"]["age_group"] == "0-5 months"
+
+
+def test_calculate_age_60_months():
+    response = _calculate_age(add_months(date.today(), -60))
+    assert response.status_code == 200
+    assert response.json()["data"]["total_months"] == 60
+    assert response.json()["data"]["age_group"] == "36-60 months"
+
+
+def test_calculate_age_61_months_is_rejected():
+    response = _calculate_age(add_months(date.today(), -61))
+    assert response.status_code == 422
+
+
+def test_calculate_age_future_date_is_rejected():
+    response = _calculate_age(date.today() + timedelta(days=1))
+    assert response.status_code == 422
+
+
+def test_calculate_age_invalid_date_is_rejected():
+    response = client.post(
+        "/api/v1/assessment/calculate-age",
+        params={"date_of_birth": "not-a-date"},
     )
-    assert r.status_code == 422
+    assert response.status_code == 422
 
 
-def test_score_missing_age_and_dob_422():
-    r = client.post(
-        "/api/v1/assessment/score",
-        json={"answers": [{"question_id": "12_23m_com1", "answer": "usually"}]},
-    )
-    assert r.status_code == 422
-
-
-def test_score_empty_answers_422():
-    assert client.post("/api/v1/assessment/score", json={"age_months": 20, "answers": []}).status_code == 422
+def test_assessment_endpoints_require_authentication():
+    assert client.get(
+        "/api/v1/assessment/questionnaire/child-1"
+    ).status_code in (401, 403)
+    assert client.get(
+        "/api/v1/assessment/history/child-1"
+    ).status_code in (401, 403)
+    assert client.post(
+        "/api/v1/assessment/submit",
+        json={"child_id": "child-1", "answers": {}},
+    ).status_code in (401, 403)
+    assert client.post(
+        "/api/v1/assessment/follow-ups",
+        json={"child_id": "child-1", "answers": {}},
+    ).status_code in (401, 403)
+    assert client.post(
+        "/api/v1/assessment/drafts",
+        json={"child_id": "child-1", "answers": {}},
+    ).status_code in (401, 403)
+    assert client.get(
+        "/api/v1/assessment/drafts/child-1"
+    ).status_code in (401, 403)
+    assert client.put(
+        "/api/v1/assessment/drafts/draft-1",
+        json={"answers": {}},
+    ).status_code in (401, 403)
+    assert client.delete(
+        "/api/v1/assessment/drafts/draft-1"
+    ).status_code in (401, 403)
+    assert client.get(
+        "/api/v1/assessment/details/assessment-1"
+    ).status_code in (401, 403)

@@ -1,0 +1,64 @@
+{
+  "dataset_id": "who_screen_time_under_5",
+  "version": "2019.1",
+  "citation": "Guidelines on physical activity, sedentary behaviour and sleep for children under 5 years of age. Geneva: World Health Organization; 2019. Licence: CC BY-NC-SA 3.0 IGO.",
+  "source_url": "https://www.who.int/publications/i/item/9789241550536",
+  "non_diagnostic_notice": "Screen-time guidelines support healthy daily routines. Screen exposure is not a diagnosis and does not cause autism.",
+  "age_guidelines": [
+    {
+      "id": "who_under_12m",
+      "min_age_months": 0,
+      "max_age_months": 11,
+      "label": "Under 1 year (0-11 months)",
+      "daily_limit_minutes": 0,
+      "recommendation": "Sedentary screen time is not recommended for infants under 1 year. When sedentary, engaging in reading and storytelling with a caregiver is encouraged.",
+      "source": "WHO Guidelines 2019 (Infants < 1 year)"
+    },
+    {
+      "id": "who_12_23m",
+      "min_age_months": 12,
+      "max_age_months": 23,
+      "label": "1 year old (12-23 months)",
+      "daily_limit_minutes": 0,
+      "recommendation": "For 1-year-olds, sedentary screen time (such as watching TV or videos, playing computer games) is not recommended. Video-chatting with family is generally treated differently by pediatric guidance when adult-supported, while passive screen viewing should be avoided.",
+      "source": "WHO Guidelines 2019 (Children 1 year of age)"
+    },
+    {
+      "id": "who_24_35m",
+      "min_age_months": 24,
+      "max_age_months": 35,
+      "label": "2 years old (24-35 months)",
+      "daily_limit_minutes": 60,
+      "recommendation": "For 2-year-olds, sedentary screen time should be no more than 1 hour (60 minutes) per day; less is better. Co-viewing high-quality content and interactive caregiver engagement are encouraged.",
+      "source": "WHO Guidelines 2019 (Children 2 years of age)"
+    },
+    {
+      "id": "who_36_59m",
+      "min_age_months": 36,
+      "max_age_months": 59,
+      "label": "3-4 years old (36-59 months)",
+      "daily_limit_minutes": 60,
+      "recommendation": "For 3- to 4-year-olds, sedentary screen time should be no more than 1 hour (60 minutes) per day; less is better.",
+      "source": "WHO Guidelines 2019 (Children 3-4 years of age)"
+    },
+    {
+      "id": "aap_60m",
+      "min_age_months": 60,
+      "max_age_months": 60,
+      "label": "5 years (60 months)",
+      "daily_limit_minutes": 60,
+      "recommendation": "At 60 months (5 years), consistent daily screen-time limits around 60 minutes of recreational screen time ensure screens do not displace sleep, physical play, and caregiver interaction (aligned with AAP Family Media Plan principles).",
+      "source": "American Academy of Pediatrics (AAP) Family Media Plan principles (https://www.aap.org/)"
+    }
+  ],
+  "behavior_tags": [
+    "calm_after_screen",
+    "irritable_when_stopped",
+    "difficulty_transitioning",
+    "reduced_sleep_or_bedtime_delay",
+    "passive_watching",
+    "interactive_learning_with_parent",
+    "requested_more_screen_time",
+    "short_attention_during_play"
+  ]
+}

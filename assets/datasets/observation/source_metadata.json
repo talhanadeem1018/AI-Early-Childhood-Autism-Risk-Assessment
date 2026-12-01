@@ -1,0 +1,12 @@
+{
+  "dataset_id": "nurturesteps_observation_features",
+  "title": "On-Device Facial & Behavioral Observation Feature Definitions (Google ML Kit)",
+  "source_organization": "Google ML Kit Face Detection & NurtureSteps SRDS Specification",
+  "source_url": "https://developers.google.com/ml-kit/vision/face-detection",
+  "version": "1.0.0",
+  "retrieved_at": "2026-11-27",
+  "license_status": "Technical metric schema derived from Google ML Kit Face Detection API documentation and NurtureSteps SRDS Section 3.1.3 & 5.6.3.",
+  "age_range_months": [0, 60],
+  "purpose": "Defines on-device extracted observable camera indicators (face visibility, head orientation, expression probabilities, lighting quality) and guided observation activities.",
+  "clinical_validation": "Technical computer-vision indicators only. Face visibility and head orientation are NOT direct measures of psychological eye contact, clinical attention, or autism diagnosis."
+}

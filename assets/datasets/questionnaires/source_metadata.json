@@ -1,0 +1,18 @@
+{
+  "dataset_id": "nurturesteps_approved_questionnaires",
+  "title": "NurtureSteps Age-Based Developmental Monitoring Questionnaires (0-60 Months)",
+  "source_organization": "CDC 'Learn the Signs. Act Early.' (milestone basis) & AAP Developmental Surveillance Principles",
+  "source_url": "https://www.cdc.gov/act-early/milestones/",
+  "reference_urls": [
+    "https://www.cdc.gov/act-early/milestones/",
+    "https://www.aap.org/",
+    "https://www.mchatscreen.com/",
+    "https://www.tuftsmedicine.org/"
+  ],
+  "version": "1.0.0",
+  "retrieved_at": "2026-11-27",
+  "license_status": "Original parent-observation monitoring items aligned with U.S. Federal Government public-domain CDC Act Early milestones. No copyrighted M-CHAT-R/F or SWYC items are copied.",
+  "age_range_months": [0, 60],
+  "purpose": "Structured age-banded parent questionnaire covering communication, social interaction, cognitive, motor, and behavioral monitoring.",
+  "clinical_validation": "Preliminary system-defined monitoring questionnaire and thresholds pending expert clinical validation. Not a validated clinical diagnostic tool."
+}

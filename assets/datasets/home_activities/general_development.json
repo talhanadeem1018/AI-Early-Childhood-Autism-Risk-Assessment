@@ -1,0 +1,63 @@
+{
+  "domain": "general_development",
+  "dataset_version": "1.0.0",
+  "source_reference": "WHO Guidelines on Physical Activity, Sedentary Behaviour and Sleep & CDC Act Early (https://www.who.int/publications/i/item/9789241550536)",
+  "non_therapy_notice": "Parent-guided daily routine support. Does not replace medical or developmental specialist advice.",
+  "activities": [
+    {
+      "activity_id": "gen_0_23_screen_free_bedtime",
+      "title": "Calm Screen-Free Bedtime Reading Routine",
+      "description": "Replace evening screens with a predictable bath, cuddle, and calm picture-book story before sleep.",
+      "developmental_domain": "general_development",
+      "suitable_age_range_months": [0, 23],
+      "objective": "Support healthy sleep hygiene, caregiver bonding, and early language exposure without screens.",
+      "required_materials": ["1-2 soft or board books", "Dim quiet bedroom"],
+      "step_by_step_instructions": [
+        "Turn off all TVs, tablets, and phones at least 30-60 minutes before sleep.",
+        "Hold your child comfortably and look through a familiar picture book in a soothing voice.",
+        "Follow the same simple sequence each evening so your child anticipates rest."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Follow safe infant sleep guidelines (firm flat mattress, back to sleep for infants <12m).",
+      "source_reference": "WHO Guidelines 2019 (Sleep & Screen-Free Sedentary Caregiver Time)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "gen_24_60_sensory_kitchen_helper",
+      "title": "Everyday Routine Helper & Screen Swap",
+      "description": "Swap passive screen time for hands-on everyday tasks like washing safe plastic bowls or matching fruit colors.",
+      "developmental_domain": "general_development",
+      "suitable_age_range_months": [24, 60],
+      "objective": "Build independence, practical problem-solving, and healthy screen-free daily habits.",
+      "required_materials": ["Plastic bowls, spoons, or safe kitchen produce"],
+      "step_by_step_instructions": [
+        "Invite your child to be your special helper during meal prep or tidy-up time.",
+        "Give a simple safe job: matching bowls by size or placing napkins on the table.",
+        "Talk through what you are doing together ('First we put the blue cup here').",
+        "Thank your child warmly for helping."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Keep sharp utensils, hot surfaces, and small choking hazards completely out of reach.",
+      "source_reference": "CDC Learn the Signs. Act Early. & WHO Under-5 Guidelines",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "gen_0_60_outdoor_nature_walk",
+      "title": "Outdoor Sensory & Naming Walk",
+      "description": "Take a short outdoor walk and point out trees, birds, vehicles, and sounds together.",
+      "developmental_domain": "general_development",
+      "suitable_age_range_months": [0, 60],
+      "objective": "Encourage active movement, sensory curiosity, shared attention, and natural vocabulary.",
+      "required_materials": ["Stroller or safe walking shoes", "Water bottle"],
+      "step_by_step_instructions": [
+        "Step outside for 15-20 minutes during a pleasant time of day.",
+        "Point out natural sights and sounds ('Listen, a bird!', 'Look at the green leaf!').",
+        "Pause when your child shows interest in something and talk about it together."
+      ],
+      "estimated_duration_minutes": 20,
+      "safety_guidance": "Hold your child's hand near roads or uneven ground; protect from sun/heat.",
+      "source_reference": "WHO Guidelines on Physical Activity for Children Under 5 (2019)",
+      "dataset_version": "1.0.0"
+    }
+  ]
+}

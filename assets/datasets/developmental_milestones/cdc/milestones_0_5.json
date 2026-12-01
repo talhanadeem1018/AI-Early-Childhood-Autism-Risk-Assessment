@@ -1,0 +1,348 @@
+{
+  "dataset_id": "cdc_milestones",
+  "version": "2022.1",
+  "source_organization": "Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/act-early/milestones/",
+  "note": "Milestones represent behaviors most children (75% or more) can do by each listed age. For premature children (>3 weeks early), use corrected age. Not a diagnostic instrument.",
+  "checklists": [
+    {
+      "age_months": 2,
+      "label": "2 Months",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/2-months.html",
+      "domains": {
+        "social_emotional": [
+          "Calms down when spoken to or picked up",
+          "Looks at your face",
+          "Seems happy to see you when you walk up",
+          "Smiles when you talk to or smile at them"
+        ],
+        "language_communication": [
+          "Makes sounds other than crying",
+          "Reacts to loud sounds"
+        ],
+        "cognitive": [
+          "Watches you as you move",
+          "Looks at a toy for several seconds"
+        ],
+        "movement_physical": [
+          "Holds head up when on tummy",
+          "Moves both arms and both legs",
+          "Opens hands briefly"
+        ]
+      }
+    },
+    {
+      "age_months": 4,
+      "label": "4 Months",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/4-months.html",
+      "domains": {
+        "social_emotional": [
+          "Smiles on their own to get your attention",
+          "Chuckles (not yet a full laugh) when you try to make them laugh",
+          "Looks at you, moves, or makes sounds to get or keep your attention"
+        ],
+        "language_communication": [
+          "Makes sounds like 'oooo', 'aahh' (cooing)",
+          "Makes sounds back when you talk to them",
+          "Turns head towards the sound of your voice"
+        ],
+        "cognitive": [
+          "If hungry, opens mouth when seeing breast or bottle",
+          "Looks at their hands with interest"
+        ],
+        "movement_physical": [
+          "Holds head steady without support when you are holding them",
+          "Holds a toy when you put it in their hand",
+          "Uses arm to swing at toys",
+          "Brings hands to mouth",
+          "Pushes up onto elbows/forearms when on tummy"
+        ]
+      }
+    },
+    {
+      "age_months": 6,
+      "label": "6 Months",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/6-months.html",
+      "domains": {
+        "social_emotional": [
+          "Knows familiar people",
+          "Likes to look at self in a mirror",
+          "Laughs"
+        ],
+        "language_communication": [
+          "Takes turns making sounds with you",
+          "Blows 'raspberries' (sticks tongue out and blows)",
+          "Makes squealing noises"
+        ],
+        "cognitive": [
+          "Puts things in mouth to explore them",
+          "Reaches to grab a toy they want",
+          "Closes lips to show they do not want more food"
+        ],
+        "movement_physical": [
+          "Rolls from tummy to back",
+          "Pushes up with straight arms when on tummy",
+          "Leans on hands to support self when sitting"
+        ]
+      }
+    },
+    {
+      "age_months": 9,
+      "label": "9 Months",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/9-months.html",
+      "domains": {
+        "social_emotional": [
+          "Is shy, clingy, or fearful around strangers",
+          "Shows several facial expressions, like happy, sad, angry, and surprised",
+          "Looks when you call their name",
+          "Reacts when you leave (looks, reaches for you, or cries)",
+          "Smiles or laughs when you play peek-a-boo"
+        ],
+        "language_communication": [
+          "Makes a lot of different sounds like 'mamamama' and 'bababababa'",
+          "Lifts arms up to be picked up"
+        ],
+        "cognitive": [
+          "Looks for objects when dropped out of sight (like a spoon or toy)",
+          "Bangs two things together"
+        ],
+        "movement_physical": [
+          "Gets to a sitting position by self",
+          "Moves things from one hand to the other hand",
+          "Uses fingers to 'rake' food towards self",
+          "Sits without support"
+        ]
+      }
+    },
+    {
+      "age_months": 12,
+      "label": "12 Months (1 Year)",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/1-year.html",
+      "domains": {
+        "social_emotional": [
+          "Plays games with you, like pat-a-cake"
+        ],
+        "language_communication": [
+          "Waves 'bye-bye'",
+          "Calls a parent 'mama' or 'dada' or another special name",
+          "Understands 'no' (pauses briefly or stops when you say it)"
+        ],
+        "cognitive": [
+          "Puts something in a container, like a block in a cup",
+          "Looks for things they see you hide, like a toy under a blanket"
+        ],
+        "movement_physical": [
+          "Pulls up to stand",
+          "Walks, holding on to furniture",
+          "Drinks from a cup without a lid, as you hold it",
+          "Picks things up between thumb and pointer finger, like small bits of food"
+        ]
+      }
+    },
+    {
+      "age_months": 15,
+      "label": "15 Months",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/15-months.html",
+      "domains": {
+        "social_emotional": [
+          "Copies other children while playing, like taking toys out of a container when another child does",
+          "Shows you an object they like",
+          "Claps when excited",
+          "Hugs stuffed doll or other toy",
+          "Shows you affection (hugs, cuddles, or kisses you)"
+        ],
+        "language_communication": [
+          "Tries to say one or two words besides 'mama' or 'dada,' like 'ba' for ball or 'da' for dog",
+          "Looks at a familiar object when you name it",
+          "Follows directions given with both a gesture and words",
+          "Points to ask for something or to get help"
+        ],
+        "cognitive": [
+          "Tries to use things the right way, like a phone, cup, or book",
+          "Stacks at least two small objects, like blocks"
+        ],
+        "movement_physical": [
+          "Takes a few steps on their own",
+          "Uses fingers to feed self some food"
+        ]
+      }
+    },
+    {
+      "age_months": 18,
+      "label": "18 Months",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/18-months.html",
+      "domains": {
+        "social_emotional": [
+          "Moves away from you, but looks to make sure you are close by",
+          "Points to show you something interesting",
+          "Puts hands out for you to wash them",
+          "Looks at a few pages in a book with you",
+          "Helps you dress them by pushing arm through sleeve or lifting up foot"
+        ],
+        "language_communication": [
+          "Tries to say three or more words besides 'mama' or 'dada'",
+          "Follows one-step directions without any gestures"
+        ],
+        "cognitive": [
+          "Copies you doing chores, like sweeping with a broom",
+          "Plays with toys in a simple way, like pushing a toy car"
+        ],
+        "movement_physical": [
+          "Walks without holding on to anyone or anything",
+          "Scribbles",
+          "Drinks from a cup without a lid and may spill sometimes",
+          "Feeds self with fingers",
+          "Tries to use a spoon",
+          "Climbs on and off a couch or chair without help"
+        ]
+      }
+    },
+    {
+      "age_months": 24,
+      "label": "24 Months (2 Years)",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/2-years.html",
+      "domains": {
+        "social_emotional": [
+          "Notices when others are hurt or upset, like pausing or looking sad when someone is crying",
+          "Looks at your face to see how to react in a new situation"
+        ],
+        "language_communication": [
+          "Points to things in a book when you ask, like 'Where is the bear?'",
+          "Says at least two words together, like 'More milk.'",
+          "Points to at least two body parts when you ask them to show you",
+          "Uses more gestures than just waving and pointing, like blowing a kiss or nodding yes"
+        ],
+        "cognitive": [
+          "Holds something in one hand while using the other hand",
+          "Tries to use switches, knobs, or buttons on a toy",
+          "Plays with more than one toy at the same time, like putting toy food on a toy plate"
+        ],
+        "movement_physical": [
+          "Kicks a ball",
+          "Runs",
+          "Walks (not climbs) up a few stairs with or without help",
+          "Eats with a spoon"
+        ]
+      }
+    },
+    {
+      "age_months": 30,
+      "label": "30 Months",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/30-months.html",
+      "domains": {
+        "social_emotional": [
+          "Plays next to other children and sometimes plays with them",
+          "Shows you what they can do by saying, 'Look at me!'",
+          "Follows simple routines when told, like helping to pick up toys"
+        ],
+        "language_communication": [
+          "Says about 50 words",
+          "Says two or more words together, with one action word, like 'Doggie run'",
+          "Names things in a book when you point and ask, 'What is this?'",
+          "Says words like 'I,' 'me,' or 'we'"
+        ],
+        "cognitive": [
+          "Uses things to pretend, like feeding a block to a doll as if it were food",
+          "Shows simple problem-solving skills, like standing on a small stool to reach something",
+          "Follows two-step instructions",
+          "Shows knowledge of at least one color"
+        ],
+        "movement_physical": [
+          "Uses hands to twist things, like turning doorknobs or unscrewing lids",
+          "Takes some clothes off by self, like loose pants or an open jacket",
+          "Jumps off the ground with both feet",
+          "Turns book pages, one at a time, when you read to them"
+        ]
+      }
+    },
+    {
+      "age_months": 36,
+      "label": "36 Months (3 Years)",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/3-years.html",
+      "domains": {
+        "social_emotional": [
+          "Calms down within 10 minutes after you leave them, like at a childcare drop off",
+          "Notices other children and joins them to play"
+        ],
+        "language_communication": [
+          "Talks with you in conversation using at least two back-and-forth exchanges",
+          "Asks 'who,' 'what,' 'where,' or 'why' questions",
+          "Says what action is happening in a picture or book when asked",
+          "Says first name, when asked",
+          "Talks well enough for others to understand, most of the time"
+        ],
+        "cognitive": [
+          "Draws a circle, when you show them how",
+          "Avoids touching hot objects, like a stove, when you warn them"
+        ],
+        "movement_physical": [
+          "Strings items together, like large beads or macaroni",
+          "Puts on some clothes by self, like loose pants or a jacket",
+          "Uses a fork"
+        ]
+      }
+    },
+    {
+      "age_months": 48,
+      "label": "48 Months (4 Years)",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/4-years.html",
+      "domains": {
+        "social_emotional": [
+          "Pretends to be something else during play (teacher, superhero, dog)",
+          "Asks to go play with children if none are around",
+          "Comforts others who are hurt or sad",
+          "Avoids danger, like not jumping from tall heights at the playground",
+          "Likes to be a 'helper'",
+          "Changes behavior based on where they are"
+        ],
+        "language_communication": [
+          "Says sentences with four or more words",
+          "Says some words from a song, story, or nursery rhyme",
+          "Talks about at least one thing that happened during the day",
+          "Answers simple questions like 'What is a coat for?'"
+        ],
+        "cognitive": [
+          "Names a few colors of items",
+          "Tells what comes next in a well-known story",
+          "Draws a person with three or more body parts"
+        ],
+        "movement_physical": [
+          "Catches a large ball most of the time",
+          "Serves self food or pours water, with adult supervision",
+          "Unbuttons some buttons",
+          "Holds crayon or pencil between fingers and thumb (not a fist)"
+        ]
+      }
+    },
+    {
+      "age_months": 60,
+      "label": "60 Months (5 Years)",
+      "source_url": "https://www.cdc.gov/act-early/digital-online-checklist/5-years.html",
+      "domains": {
+        "social_emotional": [
+          "Follows rules or takes turns when playing games with other children",
+          "Sings, dances, or acts for you",
+          "Does simple chores at home, like matching socks or clearing the table"
+        ],
+        "language_communication": [
+          "Tells a story heard or made up with at least two events",
+          "Answers simple questions about a book or story",
+          "Keeps a conversation going with more than three back-and-forth exchanges",
+          "Uses or recognizes simple rhymes"
+        ],
+        "cognitive": [
+          "Counts to 10",
+          "Names some numbers between 1 and 5 when you point to them",
+          "Uses words about time, like 'yesterday,' 'tomorrow,' 'morning,' or 'night'",
+          "Pays attention for 5 to 10 minutes during activities (screen time does not count)",
+          "Writes some letters in their name",
+          "Names some letters when you point to them"
+        ],
+        "movement_physical": [
+          "Buttons some buttons",
+          "Hops on one foot"
+        ]
+      }
+    }
+  ]
+}

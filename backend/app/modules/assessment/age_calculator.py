@@ -1,6 +1,12 @@
+"""Age calculation for the approved 0-60 completed-month scope."""
 
 from datetime import date
 import calendar
+
+from app.modules.assessment.age_groups import (
+    get_age_group,
+    validate_total_months,
+)
 
 
 def add_months(original_date: date, months: int) -> date:
@@ -23,18 +29,17 @@ def calculate_child_age(
     date_of_birth: date,
     today: date | None = None
 ) -> dict:
-    """Calculate exact child age and automatically assign an age group."""
+    """Calculate exact child age and automatically assign an age group.
+
+    Completed ages from 0 through 60 months are supported. Future dates of
+    birth and ages above 60 completed months are rejected.
+    """
 
     if today is None:
         today = date.today()
 
     if date_of_birth > today:
         raise ValueError("Date of birth cannot be in the future.")
-
-    minimum_date = add_months(today, -60)
-
-    if date_of_birth < minimum_date:
-        raise ValueError("Child age must not exceed 60 months.")
 
     total_months = (
         (today.year - date_of_birth.year) * 12
@@ -43,28 +48,21 @@ def calculate_child_age(
 
     anniversary_date = add_months(date_of_birth, total_months)
 
+    # The monthly anniversary has not happened yet, so the child has not
+    # completed the current month.
     if anniversary_date > today:
         total_months -= 1
-        anniversary_date = add_months(date_of_birth, total_months)
 
-    age_years = total_months // 12
-    remaining_months = total_months % 12
-
-    if total_months <= 5:
-        age_group = "0-5 months"
-    elif total_months <= 11:
-        age_group = "6-11 months"
-    elif total_months <= 23:
-        age_group = "12-23 months"
-    elif total_months <= 35:
-        age_group = "24-35 months"
-    else:
-        age_group = "36-60 months"
+    validate_total_months(total_months)
+    age_group = get_age_group(total_months)
 
     return {
         "date_of_birth": date_of_birth.isoformat(),
-        "age_years": age_years,
-        "age_months": remaining_months,
+        "age_years": total_months // 12,
+        "age_months": total_months % 12,
         "total_months": total_months,
-        "age_group": age_group
+        "age_group": age_group["label"],
+        "age_group_id": age_group["id"],
+        "age_group_min_months": age_group["min_months"],
+        "age_group_max_months": age_group["max_months"],
     }

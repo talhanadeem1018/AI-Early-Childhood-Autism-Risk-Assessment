@@ -1,0 +1,138 @@
+{
+  "dataset_id": "nurturesteps_approved_questionnaires",
+  "version": "1.0.0",
+  "source_reference": "CDC Learn the Signs. Act Early. (https://www.cdc.gov/act-early/milestones/) & AAP Developmental Surveillance Principles (https://www.aap.org/)",
+  "threshold_status": "Preliminary system-defined monitoring thresholds pending expert validation",
+  "disclaimer": "This assessment is for developmental monitoring and early identification of concerns. It is not a diagnostic tool and does not determine whether a child has autism.",
+  "scoring_config": {
+    "low_max_exclusive": 20.0,
+    "moderate_max_exclusive": 40.0,
+    "domain_escalation_min_percentage": 67.0,
+    "minimum_counted_ratio": 0.6,
+    "not_sure_excluded_from_numeric_scoring": true,
+    "red_flag_moderate_count": 1,
+    "red_flag_high_count": 2
+  },
+  "answer_options": [
+    {"option_value": "usually", "option_label": "Usually", "sort_order": 1},
+    {"option_value": "sometimes", "option_label": "Sometimes", "sort_order": 2},
+    {"option_value": "rarely", "option_label": "Rarely", "sort_order": 3},
+    {"option_value": "not_sure", "option_label": "Not Sure", "sort_order": 4}
+  ],
+  "scoring_mappings": {
+    "skill": {
+      "usually": {"score": 0, "is_counted": true},
+      "sometimes": {"score": 1, "is_counted": true},
+      "rarely": {"score": 2, "is_counted": true},
+      "not_sure": {"score": null, "is_counted": false}
+    },
+    "concern": {
+      "usually": {"score": 2, "is_counted": true},
+      "sometimes": {"score": 1, "is_counted": true},
+      "rarely": {"score": 0, "is_counted": true},
+      "not_sure": {"score": null, "is_counted": false}
+    }
+  },
+  "age_bands": [
+    {
+      "band_id": "0_5m",
+      "label": "0-5 months",
+      "min_age_months": 0,
+      "max_age_months": 5,
+      "questions": [
+        {"id": "0_5m_com1", "question_text": "Does your baby make cooing or pleasant vocal sounds other than crying when calm?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Listen during quiet alert moments after feeding when talking softly to your baby.", "source_reference": "CDC Act Early 2-4m Language/Communication"},
+        {"id": "0_5m_com2", "question_text": "Does your baby react or turn toward your voice or everyday sounds?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Speak softly from slightly to the side and watch if your baby pauses, widens eyes, or turns.", "source_reference": "CDC Act Early 2-4m Language/Communication"},
+        {"id": "0_5m_com3", "question_text": "Does your baby make sounds back when you talk or coo to them?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Talk warmly and pause for 3-5 seconds to see if your baby responds with a sound.", "source_reference": "CDC Act Early 4m Language/Communication"},
+        {"id": "0_5m_soc1", "question_text": "Does your baby look at your face and smile when you talk or smile at them?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Hold your baby comfortably 20-30 cm from your face and smile warmly without rushing.", "source_reference": "CDC Act Early 2-4m Social/Emotional"},
+        {"id": "0_5m_soc2", "question_text": "Does your baby calm down when spoken to softly or picked up by a familiar caregiver?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Notice how your baby responds to comforting voice and gentle holding when fussy.", "source_reference": "CDC Act Early 2m Social/Emotional"},
+        {"id": "0_5m_soc3", "question_text": "Does your baby look at you or make sounds to get or keep your attention?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe during diaper changes or quiet play when your baby is wide awake.", "source_reference": "CDC Act Early 4m Social/Emotional"},
+        {"id": "0_5m_cog1", "question_text": "Does your baby watch your face or a toy as it moves slowly across their view?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Move a bright rattle slowly side to side about 25 cm in front of your baby.", "source_reference": "CDC Act Early 2m Cognitive"},
+        {"id": "0_5m_cog2", "question_text": "Does your baby look at a toy or their own hands with curiosity for several seconds?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Watch whether your baby inspects objects or brings hands into view while resting on their back.", "source_reference": "CDC Act Early 2-4m Cognitive"},
+        {"id": "0_5m_mot1", "question_text": "Does your baby lift or hold their head up briefly during supervised tummy time?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe during brief awake tummy time on a firm flat mat.", "source_reference": "CDC Act Early 2-4m Movement/Physical"},
+        {"id": "0_5m_mot2", "question_text": "Does your baby move both arms and both legs smoothly and bring hands toward their mouth?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Check symmetry of arm and leg movements during unswaddled awake time.", "source_reference": "CDC Act Early 2-4m Movement/Physical"},
+        {"id": "0_5m_beh1", "question_text": "Does your baby seem unusually stiff, very floppy, or consistently avoid looking toward caregiver faces?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": true, "max_score": 2, "clarification_tip": "Notice muscle tone when holding your baby and whether they engage during calm alert periods.", "source_reference": "CDC Act Early & AAP Early Surveillance"},
+        {"id": "0_5m_beh2", "question_text": "Does your baby have frequent difficulty settling even with soothing, feeding, and comfort?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": false, "max_score": 2, "clarification_tip": "Consider typical daily comfort outside illness, hunger, or tiredness.", "source_reference": "AAP Early Childhood Surveillance"}
+      ]
+    },
+    {
+      "band_id": "6_11m",
+      "label": "6-11 months",
+      "min_age_months": 6,
+      "max_age_months": 11,
+      "questions": [
+        {"id": "6_11m_com1", "question_text": "Does your baby take turns making babbling sounds (such as 'mama', 'baba', or squeals) with you?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Talk or imitate your baby's sounds and wait to see if they vocalize back.", "source_reference": "CDC Act Early 6-9m Language/Communication"},
+        {"id": "6_11m_com2", "question_text": "Does your baby look or turn toward you when you call their name in a quiet room?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Call your baby's name warmly without touching them or waving a toy first.", "source_reference": "CDC Act Early 9m Social/Emotional"},
+        {"id": "6_11m_com3", "question_text": "Does your baby lift their arms to be picked up or use sounds/gestures to ask for attention?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Hold out your hands as you approach your baby and watch if they reach up.", "source_reference": "CDC Act Early 9m Language/Communication"},
+        {"id": "6_11m_soc1", "question_text": "Does your baby recognize familiar caregivers and smile or laugh during playful interactions?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Notice joyful facial expressions during gentle games or mirror play.", "source_reference": "CDC Act Early 6m Social/Emotional"},
+        {"id": "6_11m_soc2", "question_text": "Does your baby smile, laugh, or engage when playing peek-a-boo with you?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Cover your face briefly with your hands and watch for anticipation or smiles.", "source_reference": "CDC Act Early 9m Social/Emotional"},
+        {"id": "6_11m_soc3", "question_text": "Does your baby show varied facial expressions such as happy, surprised, or wary around unfamiliar people?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe facial responses during family interactions or meeting new people.", "source_reference": "CDC Act Early 9m Social/Emotional"},
+        {"id": "6_11m_cog1", "question_text": "Does your baby reach for toys they want and look for a dropped toy or spoon?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Drop a toy softly off the edge of a tray while your baby watches and see if they look down.", "source_reference": "CDC Act Early 6-9m Cognitive"},
+        {"id": "6_11m_cog2", "question_text": "Does your baby explore objects by banging two toys together or transferring a toy between hands?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Offer two safe blocks and watch how your baby handles them.", "source_reference": "CDC Act Early 9m Cognitive & Motor"},
+        {"id": "6_11m_mot1", "question_text": "Does your baby roll over, push up on straight arms, or sit with minimal or no support?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe floor play on a safe firm mat.", "source_reference": "CDC Act Early 6-9m Movement/Physical"},
+        {"id": "6_11m_mot2", "question_text": "Does your baby use fingers to rake small soft foods or pass objects from one hand to the other?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Watch hand control during finger-food meals or toy play.", "source_reference": "CDC Act Early 9m Movement/Physical"},
+        {"id": "6_11m_beh1", "question_text": "Has your baby lost babbling, smiling, or social skills they previously showed?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": true, "max_score": 2, "clarification_tip": "Think about whether skills used consistently weeks ago have stopped.", "source_reference": "CDC Act Early Red Flags & AAP Guidance"},
+        {"id": "6_11m_beh2", "question_text": "Does your baby focus almost exclusively on spinning parts or lights while ignoring people nearby?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe whether your baby easily shifts attention between objects and caregivers.", "source_reference": "AAP Developmental Surveillance"}
+      ]
+    },
+    {
+      "band_id": "12_23m",
+      "label": "12-23 months",
+      "min_age_months": 12,
+      "max_age_months": 23,
+      "questions": [
+        {"id": "12_23m_com1", "question_text": "Does your child point to ask for something they want or to show you something interesting?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Look for pointing with an index finger paired with looking back at you.", "source_reference": "CDC Act Early 15-18m Milestones"},
+        {"id": "12_23m_com2", "question_text": "Does your child use gestures like waving bye-bye and try to say meaningful single words (e.g., 'mama', 'dada', 'ball')?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Count consistent words or word approximations used meaningfully.", "source_reference": "CDC Act Early 12-18m Language/Communication"},
+        {"id": "12_23m_com3", "question_text": "Does your child look when you name a familiar object or follow a simple one-step direction?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Try saying 'Give me the ball' without pointing and watch if they understand.", "source_reference": "CDC Act Early 15-18m Language/Communication"},
+        {"id": "12_23m_soc1", "question_text": "Does your child look toward you when you call their name during play?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Call their name naturally from a short distance when they are not watching a screen.", "source_reference": "CDC Act Early & AAP Early Autism Surveillance"},
+        {"id": "12_23m_soc2", "question_text": "Does your child bring or show you toys they like, clap when excited, or copy simple caregiver actions?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Notice if your child shares excitement or imitates clapping or waving.", "source_reference": "CDC Act Early 15-18m Social/Emotional"},
+        {"id": "12_23m_soc3", "question_text": "Does your child look at your face to check in with you or share a warm smile?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe during floor play or when exploring a new room.", "source_reference": "CDC Act Early 18m Social/Emotional"},
+        {"id": "12_23m_cog1", "question_text": "Does your child use familiar objects appropriately (like holding a toy phone to ear or drinking from a cup)?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Offer a cup, spoon, or toy phone during play and see how they use it.", "source_reference": "CDC Act Early 15-18m Cognitive"},
+        {"id": "12_23m_cog2", "question_text": "Does your child put blocks in a container, stack at least two objects, or look for a hidden toy?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Hide a toy under a cloth while they watch and observe.", "source_reference": "CDC Act Early 12-15m Cognitive"},
+        {"id": "12_23m_mot1", "question_text": "Does your child walk independently (or pull up and cruise along furniture around 12m)?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Compare against the child's exact month age (standing/cruising at 12m, independent walking by 18m).", "source_reference": "CDC Act Early 12-18m Movement/Physical"},
+        {"id": "12_23m_mot2", "question_text": "Does your child pick up small items using thumb and forefinger, scribble, or try using a spoon?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Watch self-feeding or thick crayon play.", "source_reference": "CDC Act Early 12-18m Movement/Physical"},
+        {"id": "12_23m_beh1", "question_text": "Has your child lost any words, pointing, or social skills they previously had?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": true, "max_score": 2, "clarification_tip": "Any loss of previously learned speech or social skills is an important signal to discuss with a clinician.", "source_reference": "CDC Act Early Red Flags & AAP Guidance"},
+        {"id": "12_23m_beh2", "question_text": "Does your child spend prolonged time repeating unusual hand movements or lining up toys without playful variation?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": false, "max_score": 2, "clarification_tip": "Distinguish repetitive rigid patterns from brief exploratory play.", "source_reference": "AAP Early Developmental Surveillance"}
+      ]
+    },
+    {
+      "band_id": "24_35m",
+      "label": "24-35 months",
+      "min_age_months": 24,
+      "max_age_months": 35,
+      "questions": [
+        {"id": "24_35m_com1", "question_text": "Does your child put at least two words together meaningfully (such as 'more milk' or 'doggie run')?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Listen for spontaneous combinations rather than echoed phrases alone.", "source_reference": "CDC Act Early 24-30m Language/Communication"},
+        {"id": "24_35m_com2", "question_text": "Does your child point to pictures in a book or body parts when you ask?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Ask 'Where is the bear?' or 'Show me your nose' during calm play.", "source_reference": "CDC Act Early 24m Language/Communication"},
+        {"id": "24_35m_com3", "question_text": "Does your child follow simple two-step directions like 'Pick up the toy and put it in the box'?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Give a clear instruction during routine tidy-up time.", "source_reference": "CDC Act Early 30m Cognitive/Language"},
+        {"id": "24_35m_soc1", "question_text": "Does your child notice when others are hurt or upset and look at your face in new situations?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Watch whether your child pauses or looks concerned if someone cries.", "source_reference": "CDC Act Early 24m Social/Emotional"},
+        {"id": "24_35m_soc2", "question_text": "Does your child play alongside or interact with other children and invite you to watch ('Look at me!')?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe at parks, family gatherings, or playdates.", "source_reference": "CDC Act Early 30m Social/Emotional"},
+        {"id": "24_35m_soc3", "question_text": "Does your child comfortably make eye contact and respond when you call their name?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Observe during screen-free play and mealtime conversations.", "source_reference": "AAP Developmental Surveillance"},
+        {"id": "24_35m_cog1", "question_text": "Does your child engage in simple pretend play, such as feeding a doll or putting toy food on a plate?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Offer toy utensils or stuffed animals and watch if they act out familiar routines.", "source_reference": "CDC Act Early 24-30m Cognitive"},
+        {"id": "24_35m_cog2", "question_text": "Does your child solve simple problems (e.g., opening containers, using switches) and show interest in colors or shapes?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Notice how your child explores lids, knobs, and matching items.", "source_reference": "CDC Act Early 24-30m Cognitive"},
+        {"id": "24_35m_mot1", "question_text": "Does your child run, kick a ball, or jump off the ground with both feet?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe active play in a safe hallway or yard.", "source_reference": "CDC Act Early 24-30m Movement/Physical"},
+        {"id": "24_35m_mot2", "question_text": "Does your child twist doorknobs/lids, turn book pages one by one, or eat with a spoon?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Watch fine-motor coordination during mealtime and story time.", "source_reference": "CDC Act Early 24-30m Movement/Physical"},
+        {"id": "24_35m_beh1", "question_text": "Does your child show strong distress over tiny routine changes or display persistent repetitive movements?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": false, "max_score": 2, "clarification_tip": "Consider reactions that are unusually intense compared with typical toddler frustration.", "source_reference": "AAP Developmental Surveillance"},
+        {"id": "24_35m_beh2", "question_text": "Has your child lost speech, social responsiveness, or play skills they previously had?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": true, "max_score": 2, "clarification_tip": "Any loss of language or social skills should be shared with a pediatrician.", "source_reference": "CDC Act Early Red Flags"}
+      ]
+    },
+    {
+      "band_id": "36_60m",
+      "label": "36-60 months",
+      "min_age_months": 36,
+      "max_age_months": 60,
+      "questions": [
+        {"id": "36_60m_com1", "question_text": "Does your child talk with you in back-and-forth conversation of at least two or more exchanges?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Ask a simple question about play or a story and see if your child replies and builds on it.", "source_reference": "CDC Act Early 3-5y Language/Communication"},
+        {"id": "36_60m_com2", "question_text": "Does your child ask 'who', 'what', 'where', or 'why' questions or speak in sentences of 4+ words?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Listen during curious moments or story time.", "source_reference": "CDC Act Early 3-4y Language/Communication"},
+        {"id": "36_60m_com3", "question_text": "Is your child's speech clear enough for familiar adults and others to understand most of the time?", "domain": "communication", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Notice how often relatives or teachers understand your child's sentences.", "source_reference": "CDC Act Early 3y Language/Communication"},
+        {"id": "36_60m_soc1", "question_text": "Does your child join other children to play, take turns, or engage in imaginative role-play?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": true, "max_score": 2, "clarification_tip": "Observe cooperative games or pretending to be a teacher, superhero, or animal.", "source_reference": "CDC Act Early 3-5y Social/Emotional"},
+        {"id": "36_60m_soc2", "question_text": "Does your child notice others' feelings, comfort someone who is sad, or enjoy being a helper?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Watch responses when family members or peers are upset or during household helping.", "source_reference": "CDC Act Early 4-5y Social/Emotional"},
+        {"id": "36_60m_soc3", "question_text": "Does your child calm down within about 10 minutes after separations such as preschool drop-off?", "domain": "social", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Check with caregivers or teachers if separation transitions happen outside the home.", "source_reference": "CDC Act Early 3y Social/Emotional"},
+        {"id": "36_60m_cog1", "question_text": "Does your child pay attention for 5 to 10 minutes during screen-free activities like story time, puzzles, or drawing?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Exclude screen viewing; observe focused play with books, blocks, or crafts.", "source_reference": "CDC Act Early 3-5y Cognitive"},
+        {"id": "36_60m_cog2", "question_text": "Does your child name colors, count objects, or tell what comes next in a familiar story?", "domain": "cognitive", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe during picture books and everyday counting games.", "source_reference": "CDC Act Early 4-5y Cognitive"},
+        {"id": "36_60m_mot1", "question_text": "Does your child catch a large ball, hop on one foot, or move smoothly during active play?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Observe outdoor play and coordination.", "source_reference": "CDC Act Early 4-5y Movement/Physical"},
+        {"id": "36_60m_mot2", "question_text": "Does your child hold a crayon between fingers and thumb, draw simple shapes, or thread/button items?", "domain": "motor", "question_type": "developmental", "polarity": "skill", "is_red_flag": false, "max_score": 2, "clarification_tip": "Watch fine-motor tasks such as drawing circles, dressing, or using a fork.", "source_reference": "CDC Act Early 3-5y Movement/Physical"},
+        {"id": "36_60m_beh1", "question_text": "Does your child show strong sensory sensitivities (covering ears, avoiding textures) or rigid repetitive behaviors that interfere with play?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": false, "max_score": 2, "clarification_tip": "Note patterns that consistently make daily routines or social play very difficult.", "source_reference": "AAP Developmental Surveillance"},
+        {"id": "36_60m_beh2", "question_text": "Has your child lost communication, social, or self-care skills they previously had?", "domain": "behavioral", "question_type": "developmental", "polarity": "concern", "is_red_flag": true, "max_score": 2, "clarification_tip": "Report any regression in previously established skills to a pediatrician.", "source_reference": "CDC Act Early Red Flags"}
+      ]
+    }
+  ]
+}

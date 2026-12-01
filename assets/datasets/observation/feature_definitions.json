@@ -1,0 +1,125 @@
+{
+  "dataset_id": "nurturesteps_observation_features",
+  "version": "1.0.0",
+  "max_session_duration_seconds": 300,
+  "privacy_guarantees": [
+    "All camera frames are processed strictly in device memory using Google ML Kit Face Detection.",
+    "Raw video and camera frames are never uploaded to Supabase or any backend server.",
+    "Temporary image buffers are cleared immediately after frame inference and on session end.",
+    "Only aggregated numerical metrics and neutral supportive summaries are stored."
+  ],
+  "disclaimer": "These metrics reflect observable camera indicators (face visibility, head orientation, and available facial expression probabilities) during a brief guided activity. They do not measure clinical eye contact or diagnose autism or any developmental condition.",
+  "observable_metrics": [
+    {
+      "metric_name": "face_visibility_ratio",
+      "display_name": "Face Visibility Ratio",
+      "unit": "percentage",
+      "range": [0, 100],
+      "description": "Percentage of processed frames in which a face bounding box was detected by Google ML Kit."
+    },
+    {
+      "metric_name": "front_facing_orientation_ratio",
+      "display_name": "Front-Facing Head Orientation Ratio",
+      "unit": "percentage",
+      "range": [0, 100],
+      "description": "Percentage of face-detected frames where head yaw and pitch remained within +/-20 degrees of front-facing."
+    },
+    {
+      "metric_name": "mean_head_yaw_abs_deg",
+      "display_name": "Average Horizontal Head Turn (|Yaw|)",
+      "unit": "degrees",
+      "range": [0, 90],
+      "description": "Average absolute horizontal head rotation angle (headEulerAngleY) across face-detected frames."
+    },
+    {
+      "metric_name": "mean_head_pitch_abs_deg",
+      "display_name": "Average Vertical Head Tilt (|Pitch|)",
+      "unit": "degrees",
+      "range": [0, 90],
+      "description": "Average absolute vertical head tilt angle (headEulerAngleX) across face-detected frames."
+    },
+    {
+      "metric_name": "mean_smile_probability",
+      "display_name": "Average Positive Expression Indicator",
+      "unit": "ratio",
+      "range": [0.0, 1.0],
+      "description": "Mean ML Kit smilingProbability across frames where expression classification was available."
+    },
+    {
+      "metric_name": "mean_eyes_open_probability",
+      "display_name": "Average Eyes-Open Indicator",
+      "unit": "ratio",
+      "range": [0.0, 1.0],
+      "description": "Mean of ML Kit leftEyeOpenProbability and rightEyeOpenProbability across face-detected frames."
+    },
+    {
+      "metric_name": "response_latency_seconds",
+      "display_name": "First Orientation Time",
+      "unit": "seconds",
+      "range": [0.0, 300.0],
+      "description": "Elapsed seconds until steady front-facing orientation was first observed during the guided prompt."
+    },
+    {
+      "metric_name": "attention_proxy_score",
+      "display_name": "Camera Engagement Indicator",
+      "unit": "percentage",
+      "range": [0, 100],
+      "description": "Composite indicator combining face visibility, front-facing head orientation, and eyes-open frame stability. Not a clinical attention score."
+    }
+  ],
+  "guided_activities": [
+    {
+      "activity_code": "name_response_play",
+      "title": "Name Response & Greeting",
+      "domain": "social_interaction",
+      "recommended_duration_seconds": 60,
+      "max_duration_seconds": 300,
+      "suitable_age_range_months": [6, 60],
+      "parent_instructions": [
+        "Hold the phone steadily with the front camera facing your child in even room lighting.",
+        "Wait until the green 'Face & lighting ready' indicator appears.",
+        "Call your child's name warmly once or twice and smile naturally.",
+        "Observe whether your child looks toward the prompt or shares a smile."
+      ]
+    },
+    {
+      "activity_code": "peekaboo_smile_check",
+      "title": "Playful Smile & Peek-a-Boo",
+      "domain": "social_interaction",
+      "recommended_duration_seconds": 60,
+      "max_duration_seconds": 300,
+      "suitable_age_range_months": [2, 36],
+      "parent_instructions": [
+        "Position the front camera so your child's face stays comfortably centered.",
+        "Play a gentle peek-a-boo or make a cheerful sound near the phone.",
+        "Keep the environment calm without bright windows directly behind your child."
+      ]
+    },
+    {
+      "activity_code": "story_focus_moment",
+      "title": "Guided Story / Toy Focus",
+      "domain": "attention",
+      "recommended_duration_seconds": 90,
+      "max_duration_seconds": 300,
+      "suitable_age_range_months": [12, 60],
+      "parent_instructions": [
+        "Sit comfortably with your child and hold a small colorful toy or picture card near the phone.",
+        "Point gently to the toy or picture and describe it in one short sentence.",
+        "Let the camera observe face orientation and engagement naturally for 60-90 seconds."
+      ]
+    },
+    {
+      "activity_code": "imitation_clap_wave",
+      "title": "Gesture Imitation (Wave & Clap)",
+      "domain": "communication",
+      "recommended_duration_seconds": 60,
+      "max_duration_seconds": 300,
+      "suitable_age_range_months": [9, 60],
+      "parent_instructions": [
+        "Position the front camera at your child's eye level.",
+        "Wave 'hello' or clap your hands cheerfully and invite your child to copy you.",
+        "Finish anytime with Stop & Review; no video is ever saved."
+      ]
+    }
+  ]
+}

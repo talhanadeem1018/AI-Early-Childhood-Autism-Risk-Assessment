@@ -1,0 +1,84 @@
+{
+  "domain": "attention",
+  "dataset_version": "1.0.0",
+  "source_reference": "CDC Learn the Signs. Act Early. & WHO Nurturing Care Guidance (https://www.cdc.gov/act-early/milestones/)",
+  "non_therapy_notice": "Parent-guided developmental support activity. Not a clinical attention or behavioral therapy program.",
+  "activities": [
+    {
+      "activity_id": "att_0_11_tracking_rattle",
+      "title": "Slow Toy Tracking & Sound Orientation",
+      "description": "Gently move a colorful rattle or soft toy side to side so your baby practices sustained visual focus.",
+      "developmental_domain": "attention",
+      "suitable_age_range_months": [0, 11],
+      "objective": "Support early visual tracking, auditory orienting, and calm focused attention.",
+      "required_materials": ["1 soft colorful toy or gentle rattle"],
+      "step_by_step_instructions": [
+        "Wait until your baby is calm, alert, and well-rested.",
+        "Hold a bright toy about 25-30 cm in front of your baby's face.",
+        "Once your baby looks at the toy, move it slowly left and right.",
+        "Shake the rattle softly from one side and pause to let your baby turn toward the sound."
+      ],
+      "estimated_duration_minutes": 6,
+      "safety_guidance": "Stop if the baby turns away or shows signs of overstimulation.",
+      "source_reference": "CDC Learn the Signs. Act Early. (2-6 months cognitive tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "att_12_23_hide_and_find",
+      "title": "Toy Under the Blanket (Hide & Find)",
+      "description": "Hide a favorite toy under a light cloth while your child watches and invite them to uncover it.",
+      "developmental_domain": "attention",
+      "suitable_age_range_months": [12, 23],
+      "objective": "Strengthen joint attention, object permanence, and focused search.",
+      "required_materials": ["Favorite small safe toy", "Light scarf or washcloth"],
+      "step_by_step_instructions": [
+        "Show your child a favorite toy so they are looking at it.",
+        "Slowly cover the toy with a small cloth while they watch.",
+        "Ask warmly: 'Where did the toy go?' and point near the cloth if needed.",
+        "Celebrate together when your child lifts the cloth to find it."
+      ],
+      "estimated_duration_minutes": 10,
+      "safety_guidance": "Always supervise with scarves or cloths.",
+      "source_reference": "CDC Learn the Signs. Act Early. (12-18 months cognitive tips)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "att_24_35_color_cup_sorting",
+      "title": "Quiet Color & Shape Sorting Basket",
+      "description": "Sort large safe blocks or household lids into two bowls without background TV or screens.",
+      "developmental_domain": "attention",
+      "suitable_age_range_months": [24, 35],
+      "objective": "Build 5-10 minute screen-free task focus and early categorization.",
+      "required_materials": ["6-10 large colorful blocks or plastic cups", "2 sorting bowls"],
+      "step_by_step_instructions": [
+        "Turn off background screens to create a calm workspace.",
+        "Place two bowls and a small pile of blocks of two colors.",
+        "Sort the first two blocks together, naming each color.",
+        "Let your child finish sorting at their own pace with gentle encouragement."
+      ],
+      "estimated_duration_minutes": 12,
+      "safety_guidance": "Use objects too large to swallow.",
+      "source_reference": "CDC Learn the Signs. Act Early. & WHO Nurturing Care (24-35 months)",
+      "dataset_version": "1.0.0"
+    },
+    {
+      "activity_id": "att_36_60_sequence_puzzle",
+      "title": "Screen-Free Puzzle & Craft Focus Time",
+      "description": "Complete a simple 6-12 piece puzzle or craft drawing together for 5-10 minutes of focused play.",
+      "developmental_domain": "attention",
+      "suitable_age_range_months": [36, 60],
+      "objective": "Practice sustained task persistence (5-10 minutes) without screen stimulation.",
+      "required_materials": ["Age-appropriate puzzle or paper and thick crayons"],
+      "step_by_step_instructions": [
+        "Pick a calm table area away from phones and television.",
+        "Start a simple puzzle or ask your child to draw a circle or person.",
+        "Encourage noticing details ('Let's find the corner piece!').",
+        "Praise effort and completion rather than perfection."
+      ],
+      "estimated_duration_minutes": 15,
+      "safety_guidance": "Use non-toxic crayons and age-appropriate puzzle pieces.",
+      "source_reference": "CDC Learn the Signs. Act Early. (3-5 years cognitive tips)",
+      "dataset_version": "1.0.0"
+    }
+  ]
+}
