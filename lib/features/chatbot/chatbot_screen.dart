@@ -122,6 +122,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   bool _isSending = false;
   String? _error;
   String? _lastFailedText;
+  String? _lastFailedRequestId;
 
   ChildProfile? _child;
   List<ChildProfile> _children = const [];
@@ -206,6 +207,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       _messages.clear();
       _error = null;
       _lastFailedText = null;
+      _lastFailedRequestId = null;
       _isSending = false;
     });
     _addInitialGreeting();
@@ -307,7 +309,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     await _tts.speak(text);
   }
 
-  Future<void> _sendMessage([String? preset]) async {
+  Future<void> _sendMessage([String? preset, String? retryId]) async {
     final text = (preset ?? _textController.text).trim();
     if (text.isEmpty || _isSending) return;
     final child = _child;
@@ -321,7 +323,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       return;
     }
 
-    _textController.clear();
+    final requestId = retryId ?? _uuid.v4();
+    if (retryId == null) _textController.clear();
     final userMsg = ChatMessage(
       role: 'user',
       content: text,
@@ -331,7 +334,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
     final gen = _generation;
     setState(() {
-      _messages.add(userMsg);
+      if (retryId == null) _messages.add(userMsg);
+      _lastFailedText = null;
+      _lastFailedRequestId = null;
       _isSending = true;
       _error = null;
     });
@@ -354,7 +359,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               'message': text,
               'language': _language,
               'child_id': child.id,
-              'request_id': _uuid.v4(),
+              'request_id': requestId,
             }),
           )
           .timeout(const Duration(seconds: 30));
@@ -381,41 +386,56 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           _isSending = false;
         });
         _scrollToBottom();
-        if (_voiceMode) await _speak(botMsg.content, replyLang);
+        if (_voiceMode) {
+          try {
+            await _speak(botMsg.content, replyLang);
+          } catch (_) {
+            // The reply has arrived. Audio failure does not retry the message.
+          }
+        }
       } else {
-        _handleFailure(gen, text, response.statusCode);
+        _handleFailure(gen, text, requestId, response.statusCode);
       }
     } catch (_) {
       if (!mounted || gen != _generation) return;
-      _handleFailure(gen, text, 0);
+      _handleFailure(gen, text, requestId, 0);
     }
   }
 
-  void _handleFailure(int gen, String text, int status) {
+  void _handleFailure(int gen, String text, String requestId, int status) {
     if (!mounted || gen != _generation) return;
+    final retryable = status == 0 || status == 408 || status == 429 || status >= 500;
     setState(() {
       _isSending = false;
-      _lastFailedText = text;
-      _error = status == 0
-          ? NurtureLanguage.t(
-              'Could not reach the assistant. Check your connection and retry.',
-              'معاون تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔',
-            )
-          : NurtureLanguage.t(
-              'The assistant is temporarily unavailable. Please retry.',
-              'معاون اس وقت دستیاب نہیں۔ براہ کرم دوبارہ کوشش کریں۔',
-            );
+      _lastFailedText = retryable ? text : null;
+      _lastFailedRequestId = retryable ? requestId : null;
+      _error = switch (status) {
+        0 => NurtureLanguage.t(
+            'Could not reach the assistant. Check your connection and retry.',
+            'معاون تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔',
+          ),
+        401 => NurtureLanguage.t('Please sign in again.', 'براہ کرم دوبارہ سائن ان کریں۔'),
+        403 || 404 => NurtureLanguage.t(
+            'This child profile is unavailable to this account.',
+            'یہ پروفائل اس اکاؤنٹ کے لیے دستیاب نہیں ہے۔',
+          ),
+        _ when retryable => NurtureLanguage.t(
+            'The assistant is temporarily unavailable. Please retry.',
+            'معاون اس وقت دستیاب نہیں۔ براہ کرم دوبارہ کوشش کریں۔',
+          ),
+        _ => NurtureLanguage.t(
+            'This message could not be accepted. Please enter it again.',
+            'یہ پیغام قبول نہیں ہو سکا۔ براہ کرم اسے دوبارہ لکھیں۔',
+          ),
+      };
     });
   }
 
   void _retryLast() {
     final text = _lastFailedText;
-    if (text == null) return;
-    setState(() {
-      _lastFailedText = null;
-      _error = null;
-    });
-    _sendMessage(text);
+    final id = _lastFailedRequestId;
+    if (text == null || id == null) return;
+    _sendMessage(text, id);
   }
 
   Future<void> _openLink(String url) async {

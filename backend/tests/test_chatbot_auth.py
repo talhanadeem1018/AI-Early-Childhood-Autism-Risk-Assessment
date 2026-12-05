@@ -87,6 +87,9 @@ class _Repo:
     def get_messages(self, conversation_id, access_token, parent_id, limit=50, offset=0):
         return self.added[offset : offset + limit]
 
+    def get_recent_history(self, conversation_id, access_token, parent_id, limit):
+        return [row for row in self.added if row["conversation_id"] == conversation_id][-limit:]
+
     def get_assessment_summary(self, assessment_id, access_token):
         for s in self.summaries:
             if str(s["assessment_id"]) == str(assessment_id):

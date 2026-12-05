@@ -130,6 +130,8 @@ def recommend_activities(
     age_months: int | None,
     domain: str | None = None,
     limit: int | None = None,
+    *,
+    require_age_match: bool = False,
 ) -> list[dict[str, Any]]:
     """Return dataset activities suitable for ``age_months``.
 
@@ -146,6 +148,8 @@ def recommend_activities(
     wanted_domain = canonical_domain(domain)
 
     if age_months is None:
+        if require_age_match:
+            return []
         candidates = [
             item
             for item in activities
@@ -161,6 +165,8 @@ def recommend_activities(
         and (wanted_domain is None or item["domain"] == wanted_domain)
     ]
 
+    if require_age_match and not in_band:
+        return []
     if not in_band and wanted_domain is not None:
         # Fall back to the same domain outside the exact band so the parent is
         # never left without any suggestion.

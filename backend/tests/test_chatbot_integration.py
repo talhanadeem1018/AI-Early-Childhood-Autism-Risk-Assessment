@@ -116,6 +116,8 @@ class _Store:
                 }
             ],
             "assessment_history": [_assessment_row()],
+            "assessment_reports": [],
+            "assessment_questions": [],
             "chatbot_conversations": [],
             "chatbot_messages": [],
         }
@@ -126,6 +128,7 @@ class _Query:
         self.store = store
         self.name = name
         self.filters = []
+        self.in_filters = {}
         self.order_by = None
         self.limit_n = None
         self.range_ = None
@@ -141,6 +144,10 @@ class _Query:
 
     def order(self, column, desc=False):
         self.order_by = (column, desc)
+        return self
+
+    def in_(self, column, values):
+        self.in_filters[column] = set(values)
         return self
 
     def limit(self, n):
@@ -163,6 +170,8 @@ class _Query:
         rows = [r for r in self.store.tables[self.name]]
         for col, val in self.filters:
             rows = [r for r in rows if str(r.get(col)) == val]
+        for col, values in self.in_filters.items():
+            rows = [r for r in rows if r.get(col) in values]
         if self.order_by:
             col, desc = self.order_by
             rows = sorted(rows, key=lambda r: str(r.get(col) or ""), reverse=desc)
@@ -172,7 +181,7 @@ class _Query:
         if self.insert_data is not None:
             row = dict(self.insert_data)
             row.setdefault("id", str(uuid.uuid4()))
-            row.setdefault("created_at", "2026-02-01T00:00:00Z")
+            row.setdefault("created_at", f"2026-02-01T00:00:00.{len(self.store.tables[self.name]):06d}Z")
             self.store.tables[self.name].append(row)
             return SimpleNamespace(data=[row])
         if self.update_data is not None:
@@ -183,12 +192,13 @@ class _Query:
                     updated.append(r)
             return SimpleNamespace(data=updated)
         rows = self._rows()
+        count = len(rows)
         if self.range_:
             start, end = self.range_
             rows = rows[start : end + 1]
         if self.limit_n is not None:
             rows = rows[: self.limit_n]
-        return SimpleNamespace(data=rows)
+        return SimpleNamespace(data=rows, count=count)
 
 
 class _Client:
@@ -282,6 +292,7 @@ def test_summary_idempotent(wired):
 
 def test_malformed_summary_repaired_in_place(wired):
     # Pre-store a malformed legacy summary (raw dict / None output).
+    wired.tables["chatbot_conversations"].append({"id": str(CONV), "parent_id": PARENT, "child_id": CHILD})
     wired.tables["chatbot_messages"].append(
         {
             "id": str(uuid.uuid4()),
@@ -345,6 +356,129 @@ def _post(message, child_id=CHILD, language="en"):
         "/api/v1/chatbot/message",
         json={"message": message, "language": language, "child_id": child_id},
     )
+
+
+@pytest.fixture
+def recorded_child(deterministic):
+    tables = deterministic.tables
+    latest = tables["assessment_history"][0]
+    latest["assessment_metadata"].update({
+        "original_answers": {"a": "not_sure", "b": "not_sure", "c": "usually", "d": "sometimes"},
+        "confirmed_answers": {"a": "rarely", "b": "not_sure", "c": "usually", "d": "sometimes"},
+        "clarifications": [{"question_id": "a", "follow_up_id": "fu-a-not-sure",
+                            "response": "observed_occasionally"}],
+    })
+    latest["parent_concerns"] = [{"question_id": "p", "answer": "sometimes"}]
+    tables["assessment_questions"] = [
+        {"id": key, "text": text, "is_active": False} for key, text in
+        [("a", "Copies a gesture?"), ("b", "Turns toward sound?"),
+         ("c", "Looks up?"), ("d", "Takes turns?"), ("p", "Concern about sleep?")]
+    ]
+    tables["assessment_history"].append({
+        **latest, "id": str(uuid.uuid4()), "created_at": "2025-06-01",
+        "concern_level": "low", "concern_percentage": 10.0,
+    })
+    tables["assessment_reports"].append({
+        "id": "report", "child_id": CHILD, "parent_id": PARENT,
+        "status": "ready", "content_type": "application/pdf",
+    })
+    return tables
+
+
+@pytest.mark.parametrize(("question", "expected"), [
+    ("What is my child's name?", ["Ayesha"]),
+    ("How old is my child?", ["years", "months"]),
+    ("Explain my child's latest assessment.", ["2026-01-10", "8.0 out of 20.0", "40.0%", "moderate", "90.0%"]),
+    ("Why did my child receive this concern level?", ["8.0 out of 20.0", "Scored answers: 10", "Copies a gesture? — rarely"]),
+    ("Which questions did I answer Rarely?", ["Final answers", "Copies a gesture? — rarely"]),
+    ("Which questions did I answer Not Sure?", ["Turns toward sound? — not sure"]),
+    ("What were my original answers?", ["Original answers", "Copies a gesture? — not sure"]),
+    ("Which answers did I confirm or change?", ["rarely (changed from not sure)", "usually (same as original)"]),
+    ("What were my follow-up responses?", ["Copies a gesture?", "You selected Not Sure", "I have seen this only occasionally"]),
+    ("What concerns did I mention?", ["Concern about sleep? — sometimes"]),
+    ("Explain my child's communication development.", ["Communication", "50.0%"]),
+    ("Explain my child's social interaction.", ["Social", "no scored information"]),
+    ("Explain my child's cognitive development.", ["Cognitive", "30.0%"]),
+    ("Explain my child's motor development.", ["Motor", "20.0%"]),
+    ("Explain my child's behavioral indicators.", ["Behaviour", "no scored information"]),
+    ("How many assessments have I completed?", ["Completed assessments: 2"]),
+    ("Tell me about my previous assessment.", ["Previous", "2025-06-01", "low", "10.0%"]),
+    ("Is my PDF report available?", ["PDF report is ready"]),
+    ("What activities are suitable for my child?", ["age-appropriate"]),
+])
+def test_recorded_child_communication(recorded_child, question, expected):
+    response = _post(question)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    for part in expected:
+        assert part.casefold() in body["reply"].casefold()
+    if question.startswith("How old"):
+        assert body["reply"] == body["child_age"]
+    if "activities" in question:
+        assert body["recommended_activity_ids"] and body["recommended_activities"]
+    if "previous" in question:
+        assert body["referenced_assessment_ids"] == [recorded_child["assessment_history"][1]["id"]]
+    if "answer Not Sure" in question:
+        assert "Copies a gesture?" not in body["reply"]
+
+
+def test_answer_filters_missing_labels_and_saved_guidance(recorded_child):
+    assert "Looks up? — usually" in _post("Which questions did I answer Usually?").json()["reply"]
+    assert "Takes turns? — sometimes" in _post("Which questions did I answer Sometimes?").json()["reply"]
+    assert "Discuss the results with a pediatrician." in _post("What is my guidance?").json()["reply"]
+    latest = recorded_child["assessment_history"][0]
+    latest["assessment_metadata"] = None
+    latest["answers"] = {"retired": "sometimes"}
+    assert "original answers are unavailable" in _post("My original answers?").json()["reply"].lower()
+    assert "Question retired (wording unavailable) — sometimes" in _post("My confirmed answers?").json()["reply"]
+    assert "unavailable" in _post("My follow-up responses?").json()["reply"]
+
+
+def test_private_records_are_scoped_to_selected_child(recorded_child):
+    second = str(uuid.uuid4())
+    recorded_child["children"].append({**recorded_child["children"][0], "id": second, "child_name": "Second"})
+    for question in ("My confirmed answers?", "What concerns did I mention?", "My follow-up responses?"):
+        answer = _post(question, second).json()["reply"]
+        assert "unavailable" in answer.lower()
+        assert "sleep" not in answer and "gesture" not in answer
+    assert "no ready PDF" in _post("Is my PDF report available?", second).json()["reply"]
+    recorded_child["assessment_reports"][0]["status"] = "failed"
+    assert "no ready PDF" in _post("Is my PDF report available?").json()["reply"]
+
+
+def test_partial_answers_and_skipped_follow_up(recorded_child):
+    audit = recorded_child["assessment_history"][0]["assessment_metadata"]
+    del audit["confirmed_answers"]["d"]
+    audit["clarifications"][0].update(response=None, skipped=True)
+    assert "Takes turns?" in _post("Which questions were unanswered?").json()["reply"]
+    reply = _post("What were my follow-up responses?").json()["reply"]
+    assert "skipped" in reply and "occasionally" not in reply
+
+
+def test_history_count_includes_rows_beyond_context_window(recorded_child):
+    previous = recorded_child["assessment_history"][1]
+    for _ in range(7):
+        recorded_child["assessment_history"].append({**previous, "id": str(uuid.uuid4())})
+    assert "Completed assessments: 9" in _post("How many assessments have I completed?").json()["reply"]
+
+
+def test_record_lookup_failure_and_missing_dob(recorded_child):
+    del recorded_child["assessment_reports"]
+    recorded_child["children"][0]["date_of_birth"] = None
+    assert "could not be verified" in _post("Is my PDF report available?").json()["reply"]
+    assert "unavailable" in _post("How old is my child?").json()["reply"].lower()
+    assert _post("What activities are suitable for my child?").json()["recommended_activities"] == []
+
+
+def test_recorded_context_is_local_only(recorded_child):
+    manager = chatbot_service.context_manager
+    ctx = manager.get_child_context(CHILD, "tok", PARENT)
+    safe = manager.de_identify_context(ctx)
+    assert ctx["latest_assessment"]["question_labels"]["p"] == "Concern about sleep?"
+    for private in ("Ayesha", "question_labels", "sleep?", "original_answers",
+                    "confirmed_answers", "follow_up_responses", "observed_occasionally",
+                    "parent_concerns", "guidance", "pdf_report_available"):
+        assert private not in str(safe)
 
 
 def test_multi_turn_yes_answers_followup(deterministic):

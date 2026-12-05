@@ -81,7 +81,8 @@ def test_multi_turn_prompt_includes_previous_messages():
 
 
 def test_recommended_ids_are_validated_and_hydrated_by_service():
-    activity_id = activities_module.load_activities()[0]["activity_id"]
+    age = chatbot_service._demo_context()["current_age_months"]
+    activity_id = activities_module.recommend_activities(age, require_age_match=True)[0]["activity_id"]
     captured = {}
     provider = _provider_with_fake_client(
         captured,

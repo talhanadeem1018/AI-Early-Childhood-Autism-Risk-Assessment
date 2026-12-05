@@ -73,6 +73,7 @@ class _Query:
         self.store = store
         self.name = name
         self.filters = []
+        self.in_filters = {}
         self.limit_n = None
 
     def select(self, *a, **k):
@@ -85,6 +86,10 @@ class _Query:
     def order(self, *a, **k):
         return self
 
+    def in_(self, column, values):
+        self.in_filters[column] = set(values)
+        return self
+
     def limit(self, n):
         self.limit_n = n
         return self
@@ -93,9 +98,12 @@ class _Query:
         rows = list(self.store.tables.get(self.name, []))
         for col, val in self.filters:
             rows = [r for r in rows if str(r.get(col)) == val]
+        for col, values in self.in_filters.items():
+            rows = [r for r in rows if r.get(col) in values]
+        count = len(rows)
         if self.limit_n is not None:
             rows = rows[: self.limit_n]
-        return SimpleNamespace(data=rows)
+        return SimpleNamespace(data=rows, count=count)
 
 
 class _Client:
@@ -142,7 +150,8 @@ def test_child_with_one_assessment_has_full_context(monkeypatch):
     manager = _wire(monkeypatch, {
         "children": [_row()],
         "assessment_history": [a],
-        "reports": [{"id": "r1", "child_id": CHILD}],
+        "assessment_reports": [{"id": "r1", "child_id": CHILD, "parent_id": PARENT,
+                                "content_type": "application/pdf", "status": "ready"}],
     })
     ctx = manager.get_child_context(CHILD, "tok", PARENT)
     latest = ctx["latest_assessment"]

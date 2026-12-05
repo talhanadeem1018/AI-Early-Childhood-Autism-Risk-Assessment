@@ -15,12 +15,17 @@ provider.
 from __future__ import annotations
 
 import threading
+import hashlib
+from contextlib import contextmanager
+from collections import OrderedDict
 import uuid
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.routing import APIRoute
+from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
 from app.config import settings
@@ -31,6 +36,7 @@ from app.modules.chatbot.deterministic_summary import DeterministicSummary, is_m
 from app.modules.chatbot.explanations import disclaimer
 from app.modules.chatbot.language import detect_language, normalise_language
 from app.modules.chatbot.providers.base import ChatbotProvider
+from app.modules.chatbot.privacy import chatbot_request
 from app.modules.chatbot.providers.deterministic_provider import DeterministicProvider
 from app.modules.chatbot.providers.mock_provider import MockProvider
 from app.modules.chatbot.repository import ChatbotRepository
@@ -43,26 +49,66 @@ from app.modules.chatbot.schemas import (
 from app.modules.auth.dependencies import get_current_parent, security
 from app.supabase_client import ServiceRoleNotConfiguredError
 
-router = APIRouter(prefix="/chatbot", tags=["Chatbot"])
+class ChatbotRoute(APIRoute):
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def safe_handle(request):
+            token = chatbot_request.set(True)
+            try:
+                return await handle(request)
+            except RequestValidationError:
+                raise HTTPException(422, "Invalid chatbot request.") from None
+            except HTTPException:
+                raise
+            except PermissionError:
+                raise HTTPException(403, "Access to this record was denied.") from None
+            except Exception:
+                raise HTTPException(503, "Chatbot storage is temporarily unavailable. Please retry.") from None
+            finally:
+                chatbot_request.reset(token)
+
+        return safe_handle
+
+
+router = APIRouter(prefix="/chatbot", tags=["Chatbot"], route_class=ChatbotRoute)
 repository = ChatbotRepository()
 context_manager = ChatbotContextManager()
 summary_builder = DeterministicSummary()
 
 # Server-controlled synthetic demo conversations (never persisted, never real
-# child data). Keyed by the synthetic demo child id.
-_DEMO_CONVERSATIONS: dict[str, list[dict[str, Any]]] = {}
+# child data). Each authenticated parent has a separate synthetic history.
+_DEMO_CONVERSATIONS: OrderedDict[tuple, list[dict[str, Any]]] = OrderedDict()
 _DEMO_LOCK = threading.Lock()
+_IN_FLIGHT: set[tuple] = set()
+_TURN_LOCK = threading.Lock()
+
+
+@contextmanager
+def _one_turn(key):
+    # Fail quickly rather than queueing a second turn on stale context.
+    with _TURN_LOCK:
+        if key in _IN_FLIGHT:
+            raise HTTPException(503, "A reply is in progress. Please retry the same message.")
+        _IN_FLIGHT.add(key)
+    try:
+        yield
+    finally:
+        with _TURN_LOCK:
+            _IN_FLIGHT.discard(key)
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _activity_catalog() -> list[dict[str, Any]]:
-    """Public activity catalog (id/title/domain/link) safe for any provider."""
+def _activity_catalog(age_months: int) -> list[dict[str, Any]]:
+    """Only age-eligible public catalog entries may be selected."""
 
     catalog: list[dict[str, Any]] = []
     for item in activities_module.load_activities():
+        if not item["min_months"] <= age_months <= item["max_months"]:
+            continue
         catalog.append(
             {
                 "id": item.get("activity_id"),
@@ -191,42 +237,67 @@ def _normalise_response(
 def _hydrate_response(response: ChatAssistantResponse) -> ChatAssistantResponse:
     """Fill activity cards from recommended ids using the approved catalog."""
 
-    if not response.recommended_activities and response.recommended_activity_ids:
-        response.recommended_activities = _hydrate_activities(
-            response.recommended_activity_ids
-        )
+    response.recommended_activities = _hydrate_activities(list(dict.fromkeys(response.recommended_activity_ids)))
+    response.recommended_activity_ids = [card.activity_id for card in response.recommended_activities]
     return response
+
+
+def _stored_reply(row, child_id, request_id):
+    payload = row["metadata"]["ai_response"]
+    if payload.get("child_id") is not None and str(payload["child_id"]) != child_id:
+        raise PermissionError("Stored reply does not belong to the selected child.")
+    # Legacy responses can omit child_id. The repository lookup was scoped to
+    # this child's authenticated conversation before reaching this function.
+    response = ChatAssistantResponse.model_validate({**payload, "child_id": child_id, "request_id": request_id})
+    return _hydrate_response(response)
 
 
 def _demo_reply(
     request: ChatMessageRequest,
     provider: ChatbotProvider,
     message_language: str,
+    key: tuple,
 ) -> ChatAssistantResponse:
     """Open-ended synthetic-data reply for demo mode (never persisted to DB)."""
 
     child_id = settings.CHATBOT_DEMO_CHILD_ID
     with _DEMO_LOCK:
-        history = list(_DEMO_CONVERSATIONS.get(child_id, []))
+        history = list(_DEMO_CONVERSATIONS.get(key, []))
+    if request.request_id is not None:
+        for turn in history:
+            if turn.get("request_id") == request.request_id:
+                if turn["question"] != request.message:
+                    raise HTTPException(409, "This request ID was already used for a different message.")
+                return turn["response"]
 
-    context = _demo_context()
-    context["conversation_history"] = history
+    local_context = _demo_context()
+    local_context["conversation_history"] = history
+    local_context["pending_follow_up"] = next(
+        (m.get("follow_up_question") for m in reversed(history) if m.get("role") == "assistant"), None
+    )
+    context = local_context
+    external_prompt = None
     if getattr(provider, "source", "") == "gemini":
-        context["activity_catalog"] = _activity_catalog()
-    else:
-        pending = next(
-            (
-                m.get("follow_up_question")
-                for m in reversed(history)
-                if m.get("role") == "assistant"
-            ),
-            None,
-        )
-        context["pending_follow_up"] = pending
+        # Only server-authored prompts cross the demo boundary. A user can
+        # enter personal details in the demo box just as in a real chat.
+        activity_requests = {
+            "activity", "activities", "suggest a home activity", "suggest home activities",
+            "what activities are suitable for my child", "please suggest home activities",
+        }
+        if request.message.lower().strip(" .?!") in activity_requests:
+            external_prompt = (
+                "Select one suitable activity ID from the provided synthetic demo catalog. "
+                "Return JSON with reply set to 'Activity selected' and recommended_activity_ids "
+                "containing the ID. The application supplies the description and safety notice."
+            )
+            age = local_context["current_age_months"]
+            context = {"current_age_months": age, "activity_catalog": _activity_catalog(age)}
+        else:
+            provider = DeterministicProvider()
 
     try:
         raw = provider.reply(
-            message=request.message,
+            message=external_prompt or request.message,
             context=context,
             child_id=child_id,
             language=message_language,
@@ -234,28 +305,50 @@ def _demo_reply(
     except Exception:
         raw = DeterministicProvider().reply(
             message=request.message,
-            context=context,
+            context=local_context,
             child_id=child_id,
             language=message_language,
         )
 
     request_id = request.request_id or uuid.uuid4()
-    response = _normalise_response(
+    if external_prompt:
+        # Only expose model selections verifiable against server-owned data.
+        # Model prose cannot independently establish clinical or numerical facts.
+        ids = raw.get("recommended_activity_ids") if isinstance(raw, dict) else None
+        allowed = {item["id"] for item in context["activity_catalog"]}
+        cards = (_hydrate_activities(ids) if isinstance(ids, list) and len(ids) == 1
+                 and isinstance(ids[0], str) and ids[0] in allowed else [])
+        if cards and raw.get("response_source") == "gemini":
+            raw = {"response_source": "gemini", "language": message_language,
+                   "reply": "\n".join(f"{c.title}. {c.purpose}" for c in cards),
+                   "recommended_activity_ids": ids, "safety_notice": disclaimer(message_language),
+                   "_topic": {"kind": "activity", "activity_id": ids[0], "domain": cards[0].domain}}
+        else:
+            raw = DeterministicProvider().reply(request.message, local_context, child_id, message_language)
+    response = _hydrate_response(_normalise_response(
         raw, child_id, "Demo Child", "2 years, 0 months", request_id
-    )
-    _hydrate_response(response)
+    ))
+    if any(m.get("follow_up_question") == response.follow_up_question for m in history):
+        response.follow_up_question = None
 
     with _DEMO_LOCK:
-        hist = _DEMO_CONVERSATIONS.setdefault(child_id, [])
+        hist = _DEMO_CONVERSATIONS.setdefault(key, [])
         hist.append({"role": "user", "content": request.message})
         hist.append(
             {
                 "role": "assistant",
                 "content": response.reply,
                 "follow_up_question": response.follow_up_question,
+                "topic": raw.get("_topic") or {},
+                "activity_ids": response.recommended_activity_ids,
+                "language": response.language,
+                "request_id": request.request_id, "question": request.message, "response": response,
             }
         )
-        _DEMO_CONVERSATIONS[child_id] = hist[-settings.CHATBOT_MAX_HISTORY * 2 :]
+        _DEMO_CONVERSATIONS[key] = hist[-max(1, settings.CHATBOT_MAX_HISTORY) * 2 :]
+        _DEMO_CONVERSATIONS.move_to_end(key)
+        if len(_DEMO_CONVERSATIONS) > 128:
+            _DEMO_CONVERSATIONS.popitem(last=False)
 
     return response
 
@@ -265,7 +358,7 @@ def _demo_reply(
 # ---------------------------------------------------------------------------
 
 @router.post("/message", response_model=ChatAssistantResponse)
-async def chat_message(
+def chat_message(
     request: ChatMessageRequest,
     credentials: HTTPAuthorizationCredentials = Depends(security),
     parent=Depends(get_current_parent),
@@ -285,19 +378,20 @@ async def chat_message(
         and request.child_id == settings.CHATBOT_DEMO_CHILD_ID
     )
     if is_demo:
-        return _demo_reply(request, provider, message_language)
+        key = (parent_id, request.child_id, hashlib.sha256(token.encode()).digest())
+        with _one_turn(key):
+            return _demo_reply(request, provider, message_language, key)
 
-    # Privacy gate: real child data is only sent to Gemini when external
-    # processing has been explicitly enabled. Otherwise use the local
-    # deterministic responder.
-    if (
-        getattr(provider, "source", "") == "gemini"
-        and not settings.CHATBOT_EXTERNAL_DATA_ENABLED
-    ):
+    # Open-ended external processing is confined to the synthetic demo above.
+    if getattr(provider, "source", "") == "gemini":
         provider = DeterministicProvider()
 
     _verify_child_ownership(request.child_id, parent_id, token)
+    with _one_turn((parent_id, request.child_id)):
+        return _real_reply(request, token, parent_id, provider, message_language)
 
+
+def _real_reply(request, token, parent_id, provider, message_language):
     conversation = repository.get_or_create_conversation(
         parent_id, request.child_id, token
     )
@@ -306,34 +400,51 @@ async def chat_message(
     # Idempotency: a retry that reuses the same request_id returns the stored
     # assistant response instead of generating a new one. The lookup is scoped
     # to this conversation and the assistant role.
+    original = None
+    request_digest = hashlib.sha256(request.message.encode()).hexdigest()
     if request.request_id is not None:
+        original = repository.get_message_by_request_id(
+            request.request_id, token, conversation_id, role="user"
+        )
+        if original and original.get("content") != request.message:
+            raise HTTPException(409, "This request ID was already used for a different message.")
         existing = repository.get_message_by_request_id(
             request.request_id, token, conversation_id, role="assistant"
         )
         if existing is not None:
-            stored = (existing.get("metadata") or {}).get("ai_response")
+            metadata = existing.get("metadata") or {}
+            if metadata.get("request_digest", request_digest) != request_digest:
+                raise HTTPException(409, "This request ID was already used for a different message.")
+            stored = metadata.get("ai_response")
             if isinstance(stored, dict):
-                stored.setdefault("request_id", str(request.request_id))
-                return ChatAssistantResponse.model_validate(stored)
+                return _stored_reply(existing, request.child_id, request.request_id)
 
-    # Trusted, de-identified context.
+    # Trusted context for this parent's selected child.
     child_context = context_manager.get_child_context(
         request.child_id, token, parent_id
     )
-    safe_context = context_manager.de_identify_context(child_context)
 
     # Local providers receive bounded recent conversation history (never sent to
     # an external provider) so short replies like "yes" resolve against the
-    # pending assistant question. Gemini only receives the de-identified context.
-    try:
-        recent = repository.get_recent_history(
-            conversation_id, token, parent_id, limit=settings.CHATBOT_MAX_HISTORY
-        )
-    except Exception:
-        recent = []
-    conversation_history = [
-        {"role": m.get("role"), "content": m.get("content")} for m in recent
-    ]
+    # pending assistant question.
+    recent = repository.get_recent_history(
+        conversation_id, token, parent_id, limit=settings.CHATBOT_MAX_HISTORY
+    )
+    conversation_history = []
+    answered = {str(m["request_id"]) for m in recent if m.get("role") == "assistant" and m.get("request_id")}
+    for m in recent:
+        if request.request_id and str(m.get("request_id")) == str(request.request_id):
+            continue
+        if m.get("role") == "user" and m.get("request_id") and str(m["request_id"]) not in answered:
+            continue  # An interrupted turn has no assistant reply yet.
+        metadata = m.get("metadata") or {}
+        reply = metadata.get("ai_response") or {}
+        conversation_history.append({
+            "role": m.get("role"), "content": m.get("content"), "language": m.get("language"),
+            "topic": metadata.get("topic") or {},
+            "follow_up_question": reply.get("follow_up_question"),
+            "activity_ids": reply.get("recommended_activity_ids") or [],
+        })
     last_assistant = next(
         (m for m in reversed(recent) if m.get("role") == "assistant"), None
     )
@@ -346,19 +457,12 @@ async def chat_message(
     local_context["conversation_history"] = conversation_history
     local_context["pending_follow_up"] = pending_follow_up
 
-    # Gemini receives the de-identified context plus bounded conversation
-    # history and the public activity catalog (no identifiers). Local providers
-    # receive the trusted context plus bounded history to resolve follow-ups.
-    if getattr(provider, "source", "") == "gemini":
-        provider_context = dict(safe_context)
-        provider_context["conversation_history"] = conversation_history
-        provider_context["activity_catalog"] = _activity_catalog()
-    else:
-        provider_context = local_context
+    # Local replies can quote names, questionnaire answers and concerns.
+    # Keep the real child's conversation transcript inside the backend.
     try:
         raw = provider.reply(
             message=request.message,
-            context=provider_context,
+            context=local_context,
             child_id=request.child_id,
             language=message_language,
         )
@@ -385,8 +489,12 @@ async def chat_message(
     # trusted backend service client after ownership was validated above, and
     # both carry the same request_id so a retry cannot duplicate either message
     # (unique index on conversation_id, request_id, role).
+    if response.follow_up_question and any(
+        m.get("follow_up_question") == response.follow_up_question for m in conversation_history
+    ):
+        response.follow_up_question = None
     try:
-        repository.add_message(
+        saved_user = original or repository.add_message(
             conversation_id=conversation_id,
             access_token=token,
             parent_id=parent_id,
@@ -396,7 +504,9 @@ async def chat_message(
             request_id=request_id,
             metadata={"source": "backend"},
         )
-        repository.add_message(
+        if saved_user["content"] != request.message:
+            raise HTTPException(409, "This request ID was already used for a different message.")
+        saved_reply = repository.add_message(
             conversation_id=conversation_id,
             access_token=token,
             parent_id=parent_id,
@@ -407,18 +517,22 @@ async def chat_message(
             metadata={
                 "source": "backend",
                 "ai_response": response.model_dump(mode="json"),
+                "request_digest": request_digest,
+                "topic": raw.get("_topic") or {},
             },
         )
+    except HTTPException:
+        raise
     except ServiceRoleNotConfiguredError:
         raise HTTPException(
             status_code=503, detail="Chatbot storage is temporarily unavailable."
         ) from None
     except Exception:
         raise HTTPException(
-            status_code=500, detail="Could not persist the conversation."
+            status_code=503, detail="Could not save the conversation. Please retry the same message."
         ) from None
 
-    return response
+    return _stored_reply(saved_reply, request.child_id, request_id)
 
 
 # ---------------------------------------------------------------------------
@@ -426,7 +540,7 @@ async def chat_message(
 # ---------------------------------------------------------------------------
 
 @router.get("/history/{child_id}", response_model=list[ChatMessageResponse])
-async def chat_history(
+def chat_history(
     child_id: str,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -453,8 +567,8 @@ async def chat_history(
         raise HTTPException(
             status_code=503, detail="Chatbot storage is temporarily unavailable."
         ) from None
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+    except ValueError:
+        raise HTTPException(status_code=503, detail="Chat history is temporarily unavailable.") from None
 
     # Repair legacy malformed summaries in place and return corrected content
     # immediately (no duplicate message, history preserved).
@@ -475,6 +589,8 @@ async def chat_history(
                         automatic=False,
                     )
                     message = {**message, "content": fixed.get("content", message.get("content"))}
+                except PermissionError:
+                    message = {**message, "content": "Assessment summary unavailable.", "metadata": {}}
                 except Exception:
                     # Keep the original content if repair is not possible.
                     pass
@@ -487,7 +603,7 @@ async def chat_history(
 # ---------------------------------------------------------------------------
 
 @router.post("/summary/{assessment_id}")
-async def create_assessment_summary(
+def create_assessment_summary(
     assessment_id: str,
     language: str = "en",
     credentials: HTTPAuthorizationCredentials = Depends(security),
@@ -531,8 +647,10 @@ async def create_assessment_summary(
         raise HTTPException(
             status_code=503, detail="Chatbot summaries are temporarily unavailable."
         ) from None
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+    except ValueError:
+        raise HTTPException(status_code=422, detail="The assessment summary is unavailable.") from None
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Access to this assessment was denied.") from None
     except Exception:
         raise HTTPException(
             status_code=500, detail="Could not save the summary."
@@ -574,6 +692,8 @@ def _store_assessment_summary(
     details = assessment_service.get_assessment_details(
         access_token, str(assessment_uuid)
     )
+    if str(details.get("child_id")) != str(child_id):
+        raise PermissionError("Assessment does not belong to the selected child.")
     lang = normalise_language(language)
     summary = summary_builder.build(
         details,
@@ -589,6 +709,8 @@ def _store_assessment_summary(
 
     existing = repository.get_assessment_summary(assessment_uuid, access_token)
     if existing is not None:
+        if str(existing.get("conversation_id")) != str(conversation["id"]):
+            raise PermissionError("Assessment summary belongs to another conversation.")
         if is_malformed(existing.get("content")):
             return repository.update_message_content(
                 existing["id"], access_token, summary, metadata=metadata
@@ -620,6 +742,7 @@ def create_assessment_summary_safe(
     is created per assessment (repository + unique index guarantee this).
     """
 
+    privacy_token = chatbot_request.set(True)
     try:
         _store_assessment_summary(
             access_token=access_token,
@@ -633,3 +756,5 @@ def create_assessment_summary_safe(
         # Intentionally ignored: assessment submission must not fail because of
         # the chatbot.
         return
+    finally:
+        chatbot_request.reset(privacy_token)

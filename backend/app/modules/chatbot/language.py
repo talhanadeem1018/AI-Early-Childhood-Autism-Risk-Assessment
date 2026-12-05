@@ -73,7 +73,6 @@ _ROMAN_URDU_MARKERS: Final[frozenset[str]] = frozenset(
         "zyada",
         "madad",
         "samajh",
-        "report",
         "natija",
         "natija",
         "natije",
@@ -98,6 +97,23 @@ _ROMAN_URDU_MARKERS: Final[frozenset[str]] = frozenset(
 )
 
 _WORD = re.compile(r"[a-z']+")
+
+# Match requests ("in Urdu", "English mein"), not incidental language names.
+_LANGUAGE_REQUEST = re.compile(
+    r"(?:\b(?:in|into|to)\s+(roman\s+urdu|urdu|english)\b|"
+    r"\b(roman\s+urdu|urdu|english)\s+(?:mein|main|me|please)\b|"
+    r"(رومن اردو|اردو|انگریزی)\s+میں)", re.I
+)
+
+
+def explicit_language(text: str) -> str | None:
+    match = _LANGUAGE_REQUEST.search(text)
+    if match:
+        target = next(group for group in match.groups() if group).lower()
+        return {"رومن اردو": ROMAN_URDU, "اردو": URDU, "انگریزی": ENGLISH}.get(
+            target, normalise_language(target)
+        )
+    return None
 
 
 def normalise_language(value: str | None) -> str:
@@ -127,6 +143,10 @@ def detect_language(text: str | None) -> str:
 
     if not text or not text.strip():
         return ENGLISH
+
+    requested = explicit_language(text)
+    if requested:
+        return requested
 
     if _URDU_SCRIPT.search(text):
         return URDU

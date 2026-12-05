@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -76,49 +77,45 @@ ChildProfile _child(String id, String name) => ChildProfile(
 
 Widget _wrap(Widget child) => MaterialApp(home: child);
 
+http.Response _reply(String text, {Map<String, dynamic> fields = const {}}) =>
+    http.Response(
+      jsonEncode({'reply': text, 'language': 'en', ...fields}),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+
+Future<void> _send(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(TextField), text);
+  await tester.tap(find.byIcon(Icons.send));
+  await tester.pump();
+}
+
+Future<void> _selectChild(WidgetTester tester, String name) async {
+  await tester.tap(find.byType(DropdownButton<String>));
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() async {
     await NurtureLanguage.setLanguage('en');
   });
 
-  testWidgets('shows selected child name and loads saved history', (tester) async {
-    final session = await _session();
+  testWidgets('opens on the selected child with a fresh greeting', (tester) async {
+    final requests = <String>[];
     final client = MockClient((request) async {
-      if (request.url.path.contains('/history/')) {
-        return http.Response(
-          jsonEncode([
-            {
-              "id": "m1",
-              "conversation_id": "c1",
-              "role": "assistant",
-              "message_type": "text",
-              "content": "Saved greeting from backend",
-              "language": "en",
-              "metadata": <String, dynamic>{},
-              "status": "sent",
-              "created_at": "2026-01-01T00:00:00Z",
-            }
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      return http.Response('{}', 404);
+      requests.add(request.url.path);
+      return http.Response('[{"content":"Saved greeting from backend"}]', 200);
     });
-
-    await tester.pumpWidget(
-      _wrap(
-        ChatbotScreen(
-          session: session,
-          child: _child('child-1', 'Ayesha'),
-          httpClient: client,
-        ),
-      ),
-    );
+    await tester.pumpWidget(_wrap(ChatbotScreen(
+      session: await _session(), child: _child('child-1', 'Ayesha'), httpClient: client,
+    )));
     await tester.pumpAndSettle();
-
     expect(find.textContaining('Ayesha'), findsWidgets);
-    expect(find.text('Saved greeting from backend'), findsOneWidget);
+    expect(find.textContaining('Welcome!'), findsOneWidget);
+    expect(find.text('Saved greeting from backend'), findsNothing);
+    expect(requests, isEmpty);
   });
 
   testWidgets('sends child_id and renders reply with activity link', (tester) async {
@@ -182,9 +179,11 @@ void main() {
   testWidgets('shows error and retries on failure', (tester) async {
     final session = await _session();
     var attempts = 0;
+    final requestIds = <String>[];
     final client = MockClient((request) async {
       if (request.method == 'POST' && request.url.path.contains('/message')) {
         attempts++;
+        requestIds.add(jsonDecode(request.body)['request_id'] as String);
         if (attempts == 1) {
           return http.Response('{"detail":"unavailable"}', 503);
         }
@@ -220,74 +219,59 @@ void main() {
 
     expect(find.text('Recovered reply'), findsOneWidget);
     expect(attempts, 2);
+    expect(requestIds[1], requestIds[0]);
+    expect(find.text('hello'), findsOneWidget);
   });
 
-  testWidgets('switches child and discards stale responses', (tester) async {
+  testWidgets('denied messages cannot retry and reopening starts fresh', (tester) async {
     final session = await _session();
+    final requests = <String>[];
     final client = MockClient((request) async {
-      final path = request.url.path;
-      if (path.contains('/history/child-1')) {
-        return http.Response(
-          jsonEncode([
-            {
-              "id": "a",
-              "conversation_id": "c1",
-              "role": "assistant",
-              "message_type": "text",
-              "content": "History for child one",
-              "language": "en",
-              "metadata": <String, dynamic>{},
-              "status": "sent",
-              "created_at": "2026-01-01T00:00:00Z",
-            }
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (path.contains('/history/child-2')) {
-        return http.Response(
-          jsonEncode([
-            {
-              "id": "b",
-              "conversation_id": "c2",
-              "role": "assistant",
-              "message_type": "text",
-              "content": "History for child two",
-              "language": "en",
-              "metadata": <String, dynamic>{},
-              "status": "sent",
-              "created_at": "2026-01-01T00:00:00Z",
-            }
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+      requests.add(request.url.path);
+      return http.Response('{"detail":"internal fixture detail"}', 403);
     });
-
-    await tester.pumpWidget(
-      _wrap(
-        ChatbotScreen(
-          session: session,
-          child: _child('child-1', 'Ayesha'),
-          children: [_child('child-1', 'Ayesha'), _child('child-2', 'Bilal')],
-          httpClient: client,
-        ),
-      ),
-    );
+    final screen = _wrap(ChatbotScreen(
+      session: session,
+      child: _child('child-1', 'Ayesha'),
+      httpClient: client,
+    ));
+    await tester.pumpWidget(screen);
+    await tester.enterText(find.byType(TextField), 'private turn');
+    await tester.tap(find.byIcon(Icons.send));
     await tester.pumpAndSettle();
-    expect(find.text('History for child one'), findsOneWidget);
+    expect(find.textContaining('unavailable to this account'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.textContaining('internal fixture detail'), findsNothing);
 
-    // Open the child dropdown and select the second child.
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(screen);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bilal').last);
-    await tester.pumpAndSettle();
+    expect(find.text('private turn'), findsNothing);
+    expect(requests, ['/api/v1/chatbot/message']);
+  });
 
-    expect(find.text('History for child two'), findsOneWidget);
-    expect(find.text('History for child one'), findsNothing);
+  testWidgets('switching children discards a late assistant reply', (tester) async {
+    final pending = Completer<http.Response>();
+    final childrenSent = <String>[];
+    final client = MockClient((request) async {
+      final child = jsonDecode(request.body)['child_id'] as String;
+      childrenSent.add(child);
+      return child == 'child-1' ? await pending.future : _reply('Reply for Bilal');
+    });
+    await tester.pumpWidget(_wrap(ChatbotScreen(
+      session: await _session(), child: _child('child-1', 'Ayesha'),
+      children: [_child('child-1', 'Ayesha'), _child('child-2', 'Bilal')], httpClient: client,
+    )));
+    await _send(tester, 'First child question');
+    await _selectChild(tester, 'Bilal');
+    await _send(tester, 'Second child question');
+    await tester.pumpAndSettle();
+    pending.complete(_reply('Private late reply for Ayesha'));
+    await tester.pumpAndSettle();
+    expect(childrenSent, ['child-1', 'child-2']);
+    expect(find.text('First child question'), findsNothing);
+    expect(find.text('Private late reply for Ayesha'), findsNothing);
+    expect(find.text('Reply for Bilal'), findsOneWidget);
   });
 
   testWidgets('copy response copies full text with link and confirms',
@@ -307,45 +291,18 @@ void main() {
     final session = await _session();
     var requests = 0;
     final client = MockClient((request) async {
-      if (request.url.path.contains('/history/') ||
-          request.url.path.contains('/message')) {
-        requests++;
-      }
-      if (request.url.path.contains('/history/')) {
-        return http.Response(
-          jsonEncode([
-            {
-              "id": "m1",
-              "conversation_id": "c1",
-              "role": "assistant",
-              "message_type": "text",
-              "content": "Try singing together.",
-              "language": "en",
-              "metadata": {
-                "ai_response": {
-                  "reply": "Try singing together.",
-                  "language": "en",
-                  "follow_up_question": "Want more tips?",
-                  "recommended_activities": [
-                    {
-                      "activity_id": "a1",
-                      "title": "Sing Together",
-                      "purpose": "Encourage vocal turn-taking.",
-                      "link": "https://www.cdc.gov/act-early/"
-                    }
-                  ]
-                }
-              },
-              "status": "sent",
-              "created_at": "2026-01-01T00:00:00Z",
-            }
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      return http.Response('[]', 200,
-          headers: {'content-type': 'application/json'});
+      requests++;
+      expect(request.url.path, '/api/v1/chatbot/message');
+      return _reply('Try singing together.', fields: {
+        'follow_up_question': 'Want more tips?',
+        'recommended_activities': [
+          {
+            'activity_id': 'a1', 'title': 'Sing Together',
+            'purpose': 'Encourage vocal turn-taking.',
+            'link': 'https://www.cdc.gov/act-early/',
+          },
+        ],
+      });
     });
 
     await tester.pumpWidget(
@@ -359,8 +316,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('copy-response')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('copy-response')));
+    await _send(tester, 'Suggest an activity');
+    await tester.pumpAndSettle();
+    final copy = find.byKey(const Key('copy-response')).last;
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
     await tester.pumpAndSettle();
 
     expect(copied, isNotNull);
@@ -426,200 +386,80 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('new chat creates a conversation and routes messages to it',
-      (tester) async {
-    final session = await _session();
-    String? createBody;
-    String? createUrl;
-    String? messageBody;
+  testWidgets('successive turns use the child message endpoint', (tester) async {
+    final bodies = <Map<String, dynamic>>[];
     final client = MockClient((request) async {
-      if (request.method == 'POST' &&
-          request.url.path.contains('/conversations')) {
-        createBody = request.body;
-        createUrl = request.url.toString();
-        return http.Response(
-          jsonEncode({
-            "id": "conv-2",
-            "parent_id": "parent-1",
-            "child_id": "child-1",
-            "title": "New Chat",
-            "created_at": "2026-02-01T00:00:00Z",
-            "updated_at": "2026-02-01T00:00:00Z",
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.method == 'POST' && request.url.path.contains('/message')) {
-        messageBody = request.body;
-        return http.Response(
-          jsonEncode({
-            "reply": "New conversation reply.",
-            "language": "en",
-            "response_source": "deterministic",
-            "recommended_activities": [],
-            "follow_up_question": null,
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path.contains('/conversations/')) {
-        return http.Response('[]', 200,
-            headers: {'content-type': 'application/json'});
-      }
-      if (request.url.path.contains('/history/')) {
-        return http.Response('[]', 200,
-            headers: {'content-type': 'application/json'});
-      }
-      return http.Response('{}', 404);
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/chatbot/message');
+      bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return _reply('Reply ${bodies.length}');
     });
-
-    await tester.pumpWidget(
-      _wrap(
-        ChatbotScreen(
-          session: session,
-          child: _child('child-1', 'Ayesha'),
-          httpClient: client,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('new-chat')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('new-chat')));
-    await tester.pumpAndSettle();
-
-    expect(createBody, isNotNull);
-    expect(createUrl, contains('child-1'));
-    expect(find.textContaining('Welcome!'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'hello');
-    await tester.tap(find.byIcon(Icons.send));
-    await tester.pumpAndSettle();
-
-    expect(messageBody, isNotNull);
-    expect(messageBody, contains('conv-2'));
-    expect(find.text('New conversation reply.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(_wrap(ChatbotScreen(
+      session: await _session(), child: _child('child-1', 'Ayesha'), httpClient: client,
+    )));
+    expect(find.byKey(const Key('new-chat')), findsNothing);
+    for (final message in ['first', 'second']) {
+      await _send(tester, message);
+      await tester.pumpAndSettle();
+    }
+    expect(bodies.map((b) => b['child_id']), ['child-1', 'child-1']);
+    expect(bodies.map((b) => b['message']), ['first', 'second']);
+    expect(bodies.every((b) => !b.containsKey('conversation_id')), isTrue);
+    expect(bodies.every((b) => b['request_id'] is String), isTrue);
+    expect(bodies.first['request_id'], isNot(bodies.last['request_id']));
+    expect(find.text('Reply 2'), findsOneWidget);
   });
 
-  testWidgets('conversation menu lists titles and switches history',
-      (tester) async {
-    final session = await _session();
-    String? messageBody;
+  testWidgets('a reopened screen can recall backend memory without loading the transcript', (tester) async {
+    final turns = <String, List<String>>{};
     final client = MockClient((request) async {
-      if (request.url.path.contains('/conversations/')) {
-        return http.Response(
-          jsonEncode([
-            {
-              "id": "conv-1",
-              "parent_id": "parent-1",
-              "child_id": "child-1",
-              "title": "Alpha",
-              "created_at": "2026-01-01T00:00:00Z",
-              "updated_at": "2026-01-02T00:00:00Z",
-            },
-            {
-              "id": "conv-2",
-              "parent_id": "parent-1",
-              "child_id": "child-1",
-              "title": "Beta",
-              "created_at": "2026-01-03T00:00:00Z",
-              "updated_at": "2026-01-04T00:00:00Z",
-            },
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.method == 'POST' && request.url.path.contains('/message')) {
-        messageBody = request.body;
-        return http.Response(
-          jsonEncode({
-            "reply": "Beta reply.",
-            "language": "en",
-            "response_source": "deterministic",
-            "recommended_activities": [],
-            "follow_up_question": null,
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      if (request.url.path.contains('/history/')) {
-        return http.Response('[]', 200,
-            headers: {'content-type': 'application/json'});
-      }
-      return http.Response('{}', 404);
+      expect(request.url.path, '/api/v1/chatbot/message');
+      final body = jsonDecode(request.body);
+      final saved = turns.putIfAbsent(body['child_id'] as String, () => []);
+      final previous = saved.isEmpty ? 'First turn saved' : saved.last;
+      saved.add(body['message'] as String);
+      return _reply(previous);
     });
-
-    await tester.pumpWidget(
-      _wrap(
-        ChatbotScreen(
-          session: session,
-          child: _child('child-1', 'Ayesha'),
-          httpClient: client,
-        ),
-      ),
-    );
+    final screen = _wrap(ChatbotScreen(
+      session: await _session(), child: _child('child-1', 'Ayesha'), httpClient: client,
+    ));
+    await tester.pumpWidget(screen);
+    await _send(tester, 'My child likes trains.');
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('conversation-history')));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(screen);
     await tester.pumpAndSettle();
-
-    expect(find.text('Alpha'), findsOneWidget);
-    expect(find.text('Beta'), findsOneWidget);
-
-    await tester.tap(find.text('Beta'));
+    expect(find.text('My child likes trains.'), findsNothing);
+    expect(find.byKey(const Key('conversation-history')), findsNothing);
+    await _send(tester, 'What did I tell you?');
     await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), 'hello');
-    await tester.tap(find.byIcon(Icons.send));
-    await tester.pumpAndSettle();
-
-    expect(messageBody, isNotNull);
-    expect(messageBody, contains('conv-2'));
-    expect(tester.takeException(), isNull);
+    expect(find.text('My child likes trains.'), findsOneWidget);
+    expect(turns['child-1'], ['My child likes trains.', 'What did I tell you?']);
   });
 
-  testWidgets('new chat failure shows an error message', (tester) async {
-    final session = await _session();
+  testWidgets('switching children clears a failed turn and its retry', (tester) async {
+    final sent = <Map<String, dynamic>>[];
     final client = MockClient((request) async {
-      if (request.method == 'POST' &&
-          request.url.path.contains('/conversations')) {
-        return http.Response('{"detail":"unavailable"}', 500,
-            headers: {'content-type': 'application/json'});
-      }
-      if (request.url.path.contains('/conversations/')) {
-        return http.Response('[]', 200,
-            headers: {'content-type': 'application/json'});
-      }
-      if (request.url.path.contains('/history/')) {
-        return http.Response('[]', 200,
-            headers: {'content-type': 'application/json'});
-      }
-      return http.Response('{}', 404);
+      expect(request.url.path, '/api/v1/chatbot/message');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      sent.add(body);
+      return body['child_id'] == 'child-1' ? http.Response('{}', 503) : _reply('Second child reply');
     });
-
-    await tester.pumpWidget(
-      _wrap(
-        ChatbotScreen(
-          session: session,
-          child: _child('child-1', 'Ayesha'),
-          httpClient: client,
-        ),
-      ),
-    );
+    await tester.pumpWidget(_wrap(ChatbotScreen(
+      session: await _session(), child: _child('child-1', 'Ayesha'),
+      children: [_child('child-1', 'Ayesha'), _child('child-2', 'Bilal')], httpClient: client,
+    )));
+    await _send(tester, 'First child message');
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('new-chat')));
+    expect(find.text('Retry'), findsOneWidget);
+    await _selectChild(tester, 'Bilal');
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('First child message'), findsNothing);
+    await _send(tester, 'Second child message');
     await tester.pumpAndSettle();
-
-    expect(
-      find.text('Could not start a new conversation. Please retry.'),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
+    expect(sent.map((b) => b['child_id']), ['child-1', 'child-2']);
+    expect(sent[1]['message'], 'Second child message');
+    expect(sent[1]['request_id'], isNot(sent[0]['request_id']));
+    expect(find.text('Second child reply'), findsOneWidget);
   });
 }

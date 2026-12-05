@@ -2,15 +2,12 @@
 
 Thin wrapper around the official ``google-genai`` SDK. The provider:
 
-* only ever receives the de-identified context produced by
-  ``ChatbotContextManager.de_identify_context`` (no name, DOB, identifiers or
-  report payloads), plus bounded conversation history and the public activity
-  catalog,
+* receives only server-authored synthetic inputs from the chatbot API,
 * validates the model output against the structured contract and retries a
   malformed/incomplete generation,
 * retries temporary failures (429/5xx/timeout/high-demand) with bounded
   exponential backoff,
-* writes sanitized diagnostics (exception type + scrubbed message) without ever
+* logs only fixed diagnostic categories without ever
   logging the API key or child data, and
 * falls back to the deterministic responder whenever the live call still fails,
   so the module always returns a valid, clearly-labelled response.
@@ -25,6 +22,15 @@ import json
 import logging
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from threading import BoundedSemaphore
+from contextvars import copy_context
+from functools import lru_cache
+from uuid import UUID
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from typing import Literal
 from typing import Any
 
 from app.config import settings
@@ -34,12 +40,11 @@ from app.modules.chatbot.providers.deterministic_provider import DeterministicPr
 
 logger = logging.getLogger("app.chatbot.gemini")
 
-# Patterns that must never appear in logs.
-_SECRET_PATTERNS = (
-    re.compile(r"AIza[0-9A-Za-z_\-]{10,}"),
-    re.compile(r"(?i)api[_-]?key\s*[=:]\s*\S+"),
-    re.compile(r"(?i)bearer\s+\S+"),
-)
+# A slow or stuck transport cannot occupy the API thread beyond its budget.
+# Saturation falls back locally without enqueueing more model work.
+_CALLS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="chatbot-gemini")
+_SLOTS = BoundedSemaphore(4)
+_MAX_BUDGET_SECONDS = 20.0
 
 # Substrings that identify a temporary/retryable provider failure.
 _TEMPORARY_MARKERS = (
@@ -71,9 +76,10 @@ _SYSTEM_INSTRUCTION = (
     "contextual references and short replies. Ask one intelligent follow-up "
     "question only when it would genuinely help; do not ask about something "
     "the parent already requested. Recommend activities ONLY by id from the "
-    "provided activity catalog, and never invent links. Reply in the same "
-    "language and script as the parent (English, Urdu, or Roman Urdu, "
-    "including mixed language). Respond ONLY with a JSON object matching this "
+    "provided activity catalog, and never invent links. Use the supplied reply "
+    "language code. An explicit switch takes priority over the language of the "
+    "question. On a switch, preserve the prior answer's meaning, topic and figures. "
+    "Respond ONLY with a JSON object matching this "
     "schema: "
     '{"reply": string, "language": "en"|"ur"|"roman_ur", '
     '"follow_up_question": string|null, '
@@ -84,43 +90,56 @@ _SYSTEM_INSTRUCTION = (
 )
 
 
-def _sanitize(value: Any, limit: int = 300) -> str:
-    """Return a log-safe string with secrets removed and length bounded."""
-
-    text = str(value)
-    for pattern in _SECRET_PATTERNS:
-        text = pattern.sub("[redacted]", text)
-    text = " ".join(text.split())
-    return text[:limit]
+class _Generation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    reply: str = Field(min_length=1, max_length=6000)
+    language: Literal["en", "ur", "roman_ur"] | None = None
+    message_type: Literal["assistant_reply"] = "assistant_reply"
+    follow_up_question: str | None = Field(default=None, max_length=400)
+    recommended_activity_ids: list[str] = Field(default_factory=list, max_length=10)
+    referenced_assessment_ids: list[str] = Field(default_factory=list, max_length=5)
+    safety_notice: str | None = Field(default=None, max_length=800)
 
 
 def _is_temporary(error: Exception) -> bool:
-    status = getattr(error, "status_code", None) or getattr(error, "code", None)
-    if status is not None and str(status) in ("429", "500", "503", "504"):
+    if isinstance(error, (httpx.TransportError, TimeoutError, ConnectionError)):
         return True
-    message = _sanitize(error, 500).lower()
-    return any(marker in message for marker in _TEMPORARY_MARKERS)
+    status = getattr(error, "status_code", None) or getattr(error, "code", None)
+    if status is not None:
+        return str(status) in {"408", "429", "500", "502", "503", "504"}
+    return any(marker in str(error).lower() for marker in _TEMPORARY_MARKERS)
 
 
-def _is_model_retired(error: Exception) -> bool:
-    message = _sanitize(error, 500).lower()
-    return "404" in message or "no longer available" in message
+def _grounded(data, context):
+    latest = context.get("latest_assessment") or {}
+    known_refs = {str(latest.get("assessment_id") or "")}
+    known_refs.update(str(row["id"]) for row in context.get("assessment_history", []) if row.get("id"))
+    ids = {item["id"] for item in context.get("activity_catalog", []) if item.get("id")}
+    if any(i not in ids for i in data["recommended_activity_ids"]):
+        return False
+    for ref in data["referenced_assessment_ids"]:
+        try:
+            if str(UUID(ref)) not in known_refs:
+                return False
+        except ValueError:
+            return False
+    prose = " ".join(str(data.get(k) or "") for k in ("reply", "follow_up_question", "safety_notice"))
+    # Free-text numbers cannot reliably be bound to a particular score, child,
+    # or domain. The local renderer owns numerical and clinical explanations.
+    return not re.search(r"\d|%|https?://|www\.|\b(?:autis\w*|diagnos\w*|medicin\w*|prescri\w*|dosage|mg)\b", prose, re.I)
+
+
+@lru_cache(maxsize=1)
+def _sdk_client():
+    from google import genai
+    return genai.Client(api_key=settings.GOOGLE_API_KEY, http_options={"retry_options": {"attempts": 1}})
 
 
 class GeminiProvider(ChatbotProvider):
     source = "gemini"
 
-    # Current, supported model used if the configured model is retired (404).
-    _FALLBACK_MODEL = "gemini-3.5-flash"
-
     def __init__(self) -> None:
-        from google import genai  # local import keeps module importable without the SDK
-
-        timeout_ms = max(settings.CHATBOT_REQUESTS_TIMEOUT_SECONDS, 1) * 1000
-        self._client = genai.Client(
-            api_key=settings.GOOGLE_API_KEY,
-            http_options={"timeout": timeout_ms},
-        )
+        self._client = None
         self._model = settings.GEMINI_MODEL
         self._fallback = DeterministicProvider()
 
@@ -134,94 +153,94 @@ class GeminiProvider(ChatbotProvider):
         lang = normalise_language(language)
         prompt = self._build_prompt(message, context, lang)
 
-        parsed, reason = self._generate_with_retries(prompt)
+        budget = min(_MAX_BUDGET_SECONDS, max(0.001, settings.CHATBOT_REQUESTS_TIMEOUT_SECONDS))
+        deadline = time.monotonic() + budget
+        parsed, reason = None, "capacity"
+        if _SLOTS.acquire(blocking=False):
+            try:
+                work = _CALLS.submit(copy_context().run, self._generate_with_retries, prompt, deadline, context)
+            except RuntimeError:
+                _SLOTS.release()
+            else:
+                work.add_done_callback(lambda _: _SLOTS.release())
+                try:
+                    parsed, reason = work.result(timeout=max(0, deadline - time.monotonic()))
+                except FutureTimeout:
+                    reason = "deadline"
+                except Exception:
+                    reason = "provider_error"
         if parsed is not None:
-            parsed["language"] = parsed.get("language") or lang
+            parsed["language"] = lang
             parsed["response_source"] = "gemini"
             parsed.setdefault("recommended_activities", [])
             return parsed
 
         # Sanitized diagnostics only: no key, no child data.
-        logger.warning(
-            "Gemini unavailable (model=%s); deterministic fallback used. reason=%s",
-            self._model,
-            reason or "invalid_response",
-        )
+        logger.warning("Gemini fallback: %s; provider details [redacted]", reason)
         return self._fallback.reply(message, context, child_id, lang)
 
-    # ------------------------------------------------------------------
-    def _generate_with_retries(
-        self, prompt: str
-    ) -> tuple[dict[str, Any] | None, str]:
-        attempts = max(settings.CHATBOT_GEMINI_MAX_RETRIES, 1)
-        backoff = max(settings.CHATBOT_GEMINI_BACKOFF_SECONDS, 0.0)
-        last_reason = "invalid_response"
-
-        for attempt in range(1, attempts + 1):
+    def _generate_with_retries(self, prompt, deadline, context):
+        attempts = min(3, max(1, settings.CHATBOT_GEMINI_MAX_RETRIES))
+        backoff = max(0, settings.CHATBOT_GEMINI_BACKOFF_SECONDS)
+        for attempt in range(attempts):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None, "deadline"
             try:
-                response = self._client.models.generate_content(
-                    model=self._model,
-                    contents=prompt,
-                    config={
+                client = self._client or _sdk_client()
+                response = client.models.generate_content(
+                    model=self._model, contents=prompt, config={
                         "temperature": settings.CHATBOT_TEMPERATURE,
                         "system_instruction": _SYSTEM_INSTRUCTION,
                         "response_mime_type": "application/json",
+                        "max_output_tokens": 1200,
+                        "http_options": {"timeout": max(1, int(1000 * remaining)),
+                                         "retry_options": {"attempts": 1}},
                     },
                 )
-                text = getattr(response, "text", "") or ""
             except Exception as error:
-                if _is_model_retired(error) and self._model != self._FALLBACK_MODEL:
-                    logger.warning(
-                        "Gemini model %s retired; switching to %s",
-                        self._model,
-                        self._FALLBACK_MODEL,
-                    )
-                    self._model = self._FALLBACK_MODEL
-                    continue
-                last_reason = f"{type(error).__name__}: {_sanitize(error, 200)}"
-                if _is_temporary(error) and attempt < attempts:
-                    delay = backoff * (2 ** (attempt - 1))
-                    logger.warning(
-                        "Gemini temporary error (attempt %d/%d): %s; retrying in %.2fs",
-                        attempt,
-                        attempts,
-                        last_reason,
-                        delay,
-                    )
-                    if delay > 0:
-                        time.sleep(delay)
-                    continue
-                return None, last_reason
+                if not _is_temporary(error):
+                    return None, "provider_error"
+                code = str(getattr(error, "code", "") or getattr(error, "status_code", ""))
+                reason = "http_" + code if code in {"408", "429", "500", "502", "503", "504"} else "transport_error"
+            else:
+                parsed = self._parse(getattr(response, "text", "") or "")
+                if parsed is not None:
+                    if not _grounded(parsed, context):
+                        return None, "unverified_response"
+                    return parsed, ""
+                reason = "invalid_response"
+            if attempt + 1 < attempts:
+                delay = backoff * (2 ** attempt)
+                if time.monotonic() + delay >= deadline:
+                    return None, "deadline"
+                time.sleep(delay)
+        return None, reason
 
-            parsed = self._parse(text)
-            if parsed is not None:
-                return parsed, ""
-
-            # Retry a malformed/empty generation a bounded number of times.
-            last_reason = "invalid_response"
-            if attempt < attempts:
-                delay = backoff * (2 ** (attempt - 1))
-                logger.warning(
-                    "Gemini invalid structured output (attempt %d/%d); retrying in %.2fs",
-                    attempt,
-                    attempts,
-                    delay,
-                )
-                if delay > 0:
-                    time.sleep(delay)
-                continue
-            return None, last_reason
-
-        return None, last_reason
-
-    # ------------------------------------------------------------------
     def _build_prompt(self, message: str, context: dict[str, Any], lang: str) -> str:
-        # Only the de-identified context, bounded conversation history and the
-        # public activity catalog are serialised. No identifiers, DOB, names,
-        # photographs or report payloads are present here.
-        context_data = dict(context or {})
-        history = context_data.pop("conversation_history", []) or []
-        catalog = context_data.pop("activity_catalog", []) or []
+        # The HTTP route supplies a server-authored synthetic task. Developer
+        # smoke tests can also supply synthetic conversation fixtures directly.
+        context_data = {key: context[key] for key in ("current_age_months", "assessment_history_count")
+                        if isinstance(context.get(key), int)}
+        latest = context.get("latest_assessment") or {}
+        context_data["latest_assessment"] = {
+            key: latest[key] for key in ("concern_percentage", "response_coverage_percentage")
+            if isinstance(latest.get(key), (int, float))
+        }
+        if latest.get("concern_level") in ("low", "moderate", "high", "insufficient_information"):
+            context_data["latest_assessment"]["concern_level"] = latest["concern_level"]
+        domains = latest.get("domain_results") or {}
+        context_data["latest_assessment"]["domain_results"] = {
+            name: {"concern_percentage": domains[name].get("concern_percentage")}
+            for name in ("communication", "social", "cognitive", "motor", "behavioral")
+            if isinstance(domains.get(name), dict)
+            and isinstance(domains[name].get("concern_percentage"), (int, float, type(None)))
+        }
+        history = [{"role": row["role"], "content": row["content"]}
+                   for row in (context.get("conversation_history") or [])[-20:]
+                   if row.get("role") in ("user", "assistant") and isinstance(row.get("content"), str)]
+        catalog = [{k: row.get(k) for k in ("id", "title", "domain")}
+                   for row in context.get("activity_catalog") or []]
         return (
             f"Parent message: {message}\n"
             f"Reply language code: {lang}\n"
@@ -242,34 +261,11 @@ class GeminiProvider(ChatbotProvider):
             text = text.strip("`")
             if text.lower().startswith("json"):
                 text = text[4:]
-        start = text.find("{")
-        end = text.rfind("}")
-        if start == -1 or end == -1 or end < start:
+        if len(text) > 16000:
             return None
         try:
-            data = json.loads(text[start : end + 1])
-        except ValueError:
+            data = _Generation.model_validate_json(text).model_dump()
+        except ValidationError:
             return None
-        if not isinstance(data, dict) or not isinstance(data.get("reply"), str):
-            return None
-
-        def _string_list(value: Any) -> list[str]:
-            if not isinstance(value, list):
-                return []
-            return [str(item) for item in value if item is not None]
-
-        return {
-            "reply": data["reply"],
-            "language": data.get("language"),
-            "message_type": "assistant_reply",
-            "follow_up_question": data.get("follow_up_question"),
-            "recommended_activity_ids": _string_list(
-                data.get("recommended_activity_ids")
-            ),
-            "recommended_activities": [],
-            "referenced_assessment_ids": _string_list(
-                data.get("referenced_assessment_ids")
-            ),
-            "safety_notice": data.get("safety_notice"),
-            "response_source": "gemini",
-        }
+        data.update(recommended_activities=[], response_source="gemini")
+        return data

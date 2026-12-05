@@ -22,9 +22,13 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from httpx import HTTPError
+from postgrest.exceptions import APIError
+
 from app.config import settings
 from app.modules.assessment import service as assessment_service
-from app.modules.assessment.age_calculator import calculate_child_age
+from app.modules.assessment.age_calculator import completed_months
+from app.modules.assessment.age_groups import MAX_SUPPORTED_MONTHS
 from app.modules.chatbot import activities as activities_module
 from app.modules.children.service import get_parent_supabase_client
 
@@ -88,67 +92,95 @@ class ChatbotContextManager:
             )
 
         dob = _parse_date_of_birth(row.get("date_of_birth"))
-        age_data: dict[str, Any] = {
-            "total_months": None,
-            "age_years": None,
-            "age_months": None,
-        }
+        total_months = None
         age_display = "Age unavailable"
         if dob is not None:
             try:
-                age_data = calculate_child_age(dob)
-                age_display = (
-                    f"{age_data['age_years']} years, "
-                    f"{age_data['age_months']} months"
-                )
+                total_months = completed_months(dob)
+                years, months = divmod(total_months, 12)
+                age_display = f"{years} years, {months} months"
             except ValueError:
-                # Future or out-of-range DOB: keep the age unavailable rather
-                # than failing the whole chatbot request.
-                age_data = {
-                    "total_months": None,
-                    "age_years": None,
-                    "age_months": None,
-                }
-                age_display = "Age unavailable"
+                pass  # A future DOB cannot give a current age.
 
-        history = assessment_service.get_assessment_history(access_token, child_id)
+        history, history_count = assessment_service.get_assessment_history_page(
+            access_token, child_id, limit=_HISTORY_LIMIT
+        )
 
         latest_assessment = None
         if history:
             latest_assessment = assessment_service.get_assessment_details(
                 access_token, history[0]["id"]
             )
+            if str(latest_assessment.get("child_id")) != str(child_id):
+                raise PermissionError("Assessment does not belong to this child.")
+            if latest_assessment.get("confirmed_answers") is None:
+                latest_assessment["confirmed_answers"] = history[0].get("answers")
+            latest_assessment["question_labels"] = self._question_labels(
+                client, latest_assessment
+            )
 
         return {
             "child_id": row["id"],
             "child_name": row.get("child_name"),
-            "current_age_months": age_data["total_months"],
+            "current_age_months": total_months,
             "age_display": age_display,
             "latest_assessment": latest_assessment,
-            "assessment_history_count": len(history),
-            "assessment_history": history[:_HISTORY_LIMIT],
-            "pdf_report_available": self._pdf_report_available(client, child_id),
+            "assessment_history_count": history_count,
+            "assessment_history": history,
+            "pdf_report_available": self._pdf_report_available(client, child_id, parent_id),
             "recommended_activities": self._recommended_activities(
-                age_data["total_months"]
+                total_months
             ),
         }
 
     # ------------------------------------------------------------------
-    def _pdf_report_available(self, client: Any, child_id: str) -> bool:
+    def _question_labels(self, client: Any, assessment: dict) -> dict[str, str]:
+        # Resolve historical answer IDs, including retired questions. The
+        # child's current questionnaire can belong to a different age band.
+        ids: set[str] = set()
+        for field in ("original_answers", "confirmed_answers"):
+            answers = assessment.get(field)
+            if isinstance(answers, dict):
+                ids.update(answers)
+        for field in ("parent_concerns", "follow_up_responses"):
+            for item in assessment.get(field) or []:
+                if isinstance(item, dict) and item.get("question_id"):
+                    ids.add(item["question_id"])
+        if not ids:
+            return {}
+        try:
+            rows = (
+                client.table("assessment_questions")
+                .select("*")
+                .in_("id", sorted(ids))
+                .execute().data
+            )
+        except (APIError, HTTPError):
+            # Stored answers can still be identified by ID when wording is unavailable.
+            return {}
+        return {
+            row["id"]: row.get("question_text") or row["text"]
+            for row in rows if row.get("question_text") or row.get("text")
+        }
+
+    def _pdf_report_available(self, client: Any, child_id: str, parent_id: str) -> bool | None:
         """True when at least one generated PDF report exists for the child."""
 
         try:
             response = (
-                client.table("reports")
+                client.table("assessment_reports")
                 .select("id")
                 .eq("child_id", child_id)
+                .eq("parent_id", parent_id)
+                .eq("status", "ready")
+                .eq("content_type", "application/pdf")
                 .limit(1)
                 .execute()
             )
             return bool(response.data)
         except Exception:
             # A missing/unreadable reports table must not break the chatbot.
-            return False
+            return None
 
     def _recommended_activities(self, total_months: int | None) -> list[dict[str, Any]]:
         """Age-appropriate activities with approved links (never invented)."""
@@ -159,6 +191,7 @@ class ChatbotContextManager:
             total_months,
             None,
             limit=settings.CHATBOT_MAX_ACTIVITY_RECOMMENDATIONS,
+            require_age_match=True,
         )
         return [
             {
@@ -184,9 +217,10 @@ class ChatbotContextManager:
         if not context:
             return {}
 
+        age = context.get("current_age_months")
         safe: dict[str, Any] = {
             "assessment_history_count": context.get("assessment_history_count", 0),
-            "current_age_months": context.get("current_age_months"),
+            "current_age_months": age if age is not None and age <= MAX_SUPPORTED_MONTHS else None,
         }
 
         latest = context.get("latest_assessment") or {}

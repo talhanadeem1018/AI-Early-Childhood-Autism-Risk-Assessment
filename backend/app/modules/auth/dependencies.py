@@ -1,6 +1,8 @@
 
 from fastapi import Depends, HTTPException
+from httpx import TransportError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase_auth.errors import AuthRetryableError
 
 from app.supabase_client import supabase
 
@@ -8,7 +10,7 @@ from app.supabase_client import supabase
 security = HTTPBearer()
 
 
-async def get_current_parent(
+def get_current_parent(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
     token = credentials.credentials
@@ -26,6 +28,9 @@ async def get_current_parent(
 
     except HTTPException:
         raise
+
+    except (AuthRetryableError, TransportError, ConnectionError):
+        raise HTTPException(503, "Authentication is temporarily unavailable. Please retry.") from None
 
     except Exception:
         raise HTTPException(

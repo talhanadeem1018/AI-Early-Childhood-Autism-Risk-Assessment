@@ -3,7 +3,7 @@
 from typing import Any, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ChatMessageCreate(BaseModel):
@@ -50,10 +50,17 @@ class ChatConversationResponse(ChatConversationBase):
 class ChatMessageRequest(BaseModel):
     """Flutter request payload."""
 
-    message: str
-    language: str = "en"
-    child_id: str
+    message: str = Field(min_length=1, max_length=6000)
+    language: str = Field(default="en", max_length=32)
+    child_id: str = Field(min_length=1, max_length=128)
     request_id: Optional[UUID] = None
+
+    @field_validator("message")
+    @classmethod
+    def nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("A message is required.")
+        return value.strip()
 
 
 class ChatActivityCard(BaseModel):

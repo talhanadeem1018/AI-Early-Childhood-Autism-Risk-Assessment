@@ -15,6 +15,8 @@ from app.modules.chatbot import activities as activities_module
 from app.modules.chatbot import explanations
 from app.modules.chatbot.language import normalise_language
 from app.modules.chatbot.providers.base import ChatbotProvider
+from app.modules.chatbot.providers.recorded_answers import recorded_reply
+from app.modules.chatbot.providers import conversation
 
 _GREETING_WORDS = ("hello", "hi", "salam", "assalam", "hey", "start")
 _ACTIVITY_WORDS = ("activity", "activities", "play", "game", "home", "sargarmi", "khail")
@@ -105,9 +107,11 @@ def _base(language: str, reply: str) -> dict[str, Any]:
     }
 
 
-def _activity_cards(age_months: int | None, domain: str | None, language: str) -> list[dict[str, Any]]:
+def _activity_cards(age_months: int | None, domain: str | None, language: str,
+                    *, all_matches: bool = False) -> list[dict[str, Any]]:
     cards = []
-    for item in activities_module.recommend_activities(age_months, domain):
+    limit = len(activities_module.load_activities()) if all_matches else None
+    for item in activities_module.recommend_activities(age_months, domain, limit=limit, require_age_match=True):
         cards.append(
             {
                 "activity_id": item["activity_id"],
@@ -165,9 +169,9 @@ class DeterministicProvider(ChatbotProvider):
         language: str,
     ) -> dict[str, Any]:
         lang = normalise_language(language)
-        text = (message or "").lower()
+        text = conversation.normalise(message)
         latest = context.get("latest_assessment") or {}
-        if isinstance(latest, dict):
+        if latest and isinstance(latest, dict):
             concern = latest.get("concern") if isinstance(latest.get("concern"), dict) else {}
             level = latest.get("concern_level") or concern.get("level")
             percentage = (
@@ -188,12 +192,19 @@ class DeterministicProvider(ChatbotProvider):
             }
         else:
             level = None
+            latest = {}
         age_months = context.get("current_age_months")
         referenced = []
         if latest.get("assessment_id"):
             referenced.append(latest["assessment_id"])
 
         response = _base(lang, "")
+
+        turn = conversation.contextual_reply(message, text, context, latest, lang, _activity_cards)
+        if turn is not None:
+            response.update(turn)
+            response["safety_notice"] = explanations.disclaimer(lang)
+            return response
 
         # Resolve short replies (yes/no/okay/haan/ji/Urdu) against the pending
         # assistant question instead of repeating the assessment explanation.
@@ -210,9 +221,13 @@ class DeterministicProvider(ChatbotProvider):
             elif intent == "compare":
                 response["reply"] = self._compare(context, lang)
             else:
-                cards = _activity_cards(age_months, None, lang)
+                prior = next((m.get("topic") or {} for m in reversed(history) if m.get("role") == "assistant"), {})
+                cards = _activity_cards(age_months, prior.get("domain"), lang)
                 response["recommended_activities"] = cards
                 response["recommended_activity_ids"] = [c["activity_id"] for c in cards]
+                if cards:
+                    response["_topic"] = {"kind": "activity", "domain": prior.get("domain"),
+                                          "activity_id": cards[0]["activity_id"]}
                 response["reply"] = explanations._pick(
                     {
                         "en": "Here are age-appropriate home activities from the approved dataset:",
@@ -236,6 +251,23 @@ class DeterministicProvider(ChatbotProvider):
             )
             response["referenced_assessment_ids"] = referenced
             response["safety_notice"] = explanations.disclaimer(lang)
+            return response
+
+        domains = tuple(dict.fromkeys(
+            domain for alias, domain in explanations.DOMAIN_ALIASES.items() if alias in text
+        ))
+        direct = recorded_reply(text, context, latest) if lang == "en" else None
+        if direct is not None and not (domains and "score" in text):
+            response["reply"] = direct
+            response["_topic"] = {"kind": "concerns" if "concerns" in text else "record", "query": text,
+                                  "assessment_id": latest.get("assessment_id")}
+            response["safety_notice"] = explanations.disclaimer(lang)
+            if "previous assessment" in text:
+                history_rows = context.get("assessment_history") or []
+                if len(history_rows) > 1 and history_rows[1].get("id"):
+                    response["referenced_assessment_ids"] = [history_rows[1]["id"]]
+            elif latest and not any(term in text for term in ("name", "how old", "current age", "how many", "pdf", "report")):
+                response["referenced_assessment_ids"] = referenced
             return response
 
         if any(word in text for word in _REPORT_WORDS):
@@ -272,9 +304,11 @@ class DeterministicProvider(ChatbotProvider):
             return response
 
         if any(word in text for word in _ACTIVITY_WORDS):
-            cards = _activity_cards(age_months, None, lang)
+            cards = _activity_cards(age_months, domains[0] if domains else None, lang)
             response["recommended_activities"] = cards
             response["recommended_activity_ids"] = [c["activity_id"] for c in cards]
+            response["_topic"] = {"kind": "activity", "domain": domains[0] if domains else None,
+                                  "activity_id": cards[0]["activity_id"] if cards else None}
             response["reply"] = explanations._pick(
                 {
                     "en": "Here are age-appropriate home activities from the approved dataset:",
@@ -284,16 +318,31 @@ class DeterministicProvider(ChatbotProvider):
                 lang,
             )
             response["follow_up_question"] = None
+            if not cards:
+                response["reply"] = explanations._pick({
+                    "en": "I could not match an approved activity to this child's age and request.",
+                    "ur": "اس عمر اور درخواست کے مطابق کوئی سرگرمی دستیاب نہیں۔",
+                    "roman_ur": "Is umar aur darkhwast ke mutabiq koi activity dastiyab nahi.",
+                }, lang)
             response["safety_notice"] = explanations.safety_notice(lang)
             return response
 
         if any(word in text for word in _DOMAIN_WORDS):
-            response["reply"] = self._domain_reply(latest, lang)
+            response["reply"] = self._domain_reply(latest, lang, domains)
+            response["_topic"] = {"kind": "domain", "domain": domains[0] if len(domains) == 1 else None,
+                                  "assessment_id": latest.get("assessment_id")}
+            if len(domains) == 1 and age_months is not None:
+                label = explanations.explain_domain(domains[0], lang)["label"]
+                response["follow_up_question"] = explanations._pick({
+                    "en": f"Would you like a {label.lower()} activity for a child of {age_months} months?",
+                    "ur": f"کیا آپ {age_months} ماہ کے بچے کے لیے {label} کی سرگرمی چاہتے ہیں؟",
+                    "roman_ur": f"Kya aap {age_months} maheenay ke bachay ke liye {label} ki activity chahte hain?",
+                }, lang)
             response["referenced_assessment_ids"] = referenced
             response["safety_notice"] = explanations.disclaimer(lang)
             return response
 
-        if any(word in text for word in _GREETING_WORDS) and not latest:
+        if text in _GREETING_WORDS:
             response["reply"] = explanations._pick(
                 {
                     "en": "Hello! I am the GrowSteps AI Assistant. I can explain your child's assessment results, suggest home activities and answer Module 1 questions.",
@@ -302,9 +351,24 @@ class DeterministicProvider(ChatbotProvider):
                 },
                 lang,
             )
+            if history:
+                response["reply"] = explanations._pick({
+                    "en": "What would you like to talk about today?",
+                    "ur": "آج آپ کس بارے میں بات کرنا چاہتے ہیں؟",
+                    "roman_ur": "Aaj aap kis baare mein baat karna chahte hain?",
+                }, lang)
             response["safety_notice"] = explanations.disclaimer(lang)
             return response
 
+        if not any(w in text for w in ("child", "result", "assess", "concern", "bacha", "bachay", "بچ", "نتیج")):
+            response["reply"] = explanations._pick({
+                "en": "Could you say a little more? I can help with an assessment, a developmental area, or an activity.",
+                "ur": "کچھ اور بتائیں۔ میں اسیسمنٹ، نشوونما یا سرگرمی کے بارے میں مدد کر سکتا ہوں۔",
+                "roman_ur": "Thora aur batayein. Main assessment, nashonuma ya activity mein madad kar sakta hoon.",
+            }, lang)
+            response["safety_notice"] = explanations.disclaimer(lang)
+            return response
+        response["_topic"] = {"kind": "assessment", "assessment_id": latest.get("assessment_id")}
         # Default: explain the latest concern result, but never repeat the
         # previous assistant message verbatim.
         reply = self._concern_reply(latest, lang)
@@ -392,6 +456,12 @@ class DeterministicProvider(ChatbotProvider):
                 },
                 lang,
             )
+        if not latest.get("concern_level"):
+            return explanations._pick({
+                "en": "The concern level was not recorded for this assessment.",
+                "ur": "اس اسیسمنٹ میں تشویش کی سطح درج نہیں ہے۔",
+                "roman_ur": "Is assessment mein tashweesh ki satah darj nahi hai.",
+            }, lang)
         info = explanations.explain_concern(latest.get("concern_level"), lang)
         parts = [info["label"] + ".", info["explanation"]]
         if latest.get("concern_percentage") is not None:
@@ -408,10 +478,10 @@ class DeterministicProvider(ChatbotProvider):
         parts.append(" ".join(info["next_steps"]))
         return " ".join(parts)
 
-    def _domain_reply(self, latest: dict[str, Any], lang: str) -> str:
+    def _domain_reply(self, latest: dict[str, Any], lang: str, domains: tuple = ()) -> str:
         domain_results = latest.get("domain_results") or {}
         lines = []
-        for domain in explanations.DOMAIN_ORDER:
+        for domain in domains or explanations.DOMAIN_ORDER:
             info = explanations.explain_domain(domain, lang)
             if info is None:
                 continue
@@ -461,6 +531,16 @@ class DeterministicProvider(ChatbotProvider):
                 lang,
             )
         latest, previous = history[0], history[1]
+        def result_line(row):
+            values = [row.get("concern_level")]
+            if row.get("concern_percentage") is not None:
+                values.append(f"{row['concern_percentage']}%")
+            if row.get("total_months") is not None:
+                values.append(f"{row['total_months']}m")
+            return ", ".join(str(v) for v in values if v) or explanations._pick(
+                {"en": "result unavailable", "ur": "نتیجہ دستیاب نہیں", "roman_ur": "natija dastiyab nahi"}, lang
+            )
+
         parts = [
             explanations._pick(
                 {
@@ -471,9 +551,9 @@ class DeterministicProvider(ChatbotProvider):
                 lang,
             ),
             f"- {explanations._pick({'en': 'Latest', 'ur': 'تازہ ترین', 'roman_ur': 'Latest'}, lang)}: "
-            f"{latest.get('concern_level')} ({latest.get('concern_percentage')}%, age {latest.get('age_months') or latest.get('total_months')}m)",
+            f"{result_line(latest)}",
             f"- {explanations._pick({'en': 'Previous', 'ur': 'پچھلی', 'roman_ur': 'Previous'}, lang)}: "
-            f"{previous.get('concern_level')} ({previous.get('concern_percentage')}%, age {previous.get('age_months') or previous.get('total_months')}m)",
+            f"{result_line(previous)}",
             explanations._pick(
                 {
                     "en": "Score differences alone do not indicate clinical improvement or deterioration; only a qualified professional can interpret change.",

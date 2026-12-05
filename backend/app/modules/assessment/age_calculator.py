@@ -25,16 +25,8 @@ def add_months(original_date: date, months: int) -> date:
     return date(year, month, day)
 
 
-def calculate_child_age(
-    date_of_birth: date,
-    today: date | None = None
-) -> dict:
-    """Calculate exact child age and automatically assign an age group.
-
-    Completed ages from 0 through 60 months are supported. Future dates of
-    birth and ages above 60 completed months are rejected.
-    """
-
+def completed_months(date_of_birth: date, today: date | None = None) -> int:
+    """Count completed calendar months, including month-end anniversaries."""
     if today is None:
         today = date.today()
 
@@ -53,6 +45,16 @@ def calculate_child_age(
     if anniversary_date > today:
         total_months -= 1
 
+    return total_months
+
+
+def calculate_child_age(
+    date_of_birth: date,
+    today: date | None = None
+) -> dict:
+    """Calculate exact age and assign the approved assessment age group."""
+
+    total_months = completed_months(date_of_birth, today)
     validate_total_months(total_months)
     age_group = get_age_group(total_months)
 

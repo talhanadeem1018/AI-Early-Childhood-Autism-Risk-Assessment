@@ -363,18 +363,25 @@ def get_assessment_history(
     access_token: str,
     child_id: str,
 ) -> list[dict[str, Any]]:
+    rows, _ = get_assessment_history_page(access_token, child_id)
+    return rows
+
+
+def get_assessment_history_page(
+    access_token: str, child_id: str, limit: int | None = None
+) -> tuple[list[dict[str, Any]], int | None]:
+    """Read owned rows newest first, with the full count for bounded reads."""
 
     client = get_parent_supabase_client(access_token)
 
     get_child_for_assessment(access_token, child_id)
 
-    response = (
-        client.table("assessment_history")
-        .select("*")
-        .eq("child_id", child_id)
-        .order("created_at", desc=True)
-        .execute()
-    )
+    table = client.table("assessment_history")
+    query = table.select("*", count="exact") if limit is not None else table.select("*")
+    query = query.eq("child_id", child_id).order("created_at", desc=True)
+    if limit is not None:
+        query = query.limit(limit)
+    response = query.execute()
 
     # Historical rows predate assessment_metadata and keep it NULL. The key is
     # normalised to None for a stable response shape; nothing is fabricated.
@@ -383,7 +390,7 @@ def get_assessment_history(
     for row in rows:
         row.setdefault("assessment_metadata", None)
 
-    return rows
+    return rows, getattr(response, "count", None)
 
 
 def _fetch_draft(client, draft_id: str) -> dict[str, Any]:
