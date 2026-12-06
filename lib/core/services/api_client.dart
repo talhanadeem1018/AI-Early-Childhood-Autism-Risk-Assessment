@@ -43,6 +43,22 @@ class ApiClient {
   static String _normalizeBaseUrl(String value) =>
       value.endsWith('/') ? value.substring(0, value.length - 1) : value;
 
+  Future<List<dynamic>> getList(
+    String path, {
+    Map<String, String>? query,
+    bool authenticated = true,
+  }) async {
+    final raw = await _sendRaw(
+      'GET',
+      path,
+      query: query,
+      authenticated: authenticated,
+    );
+    if (raw is List) return raw;
+    if (raw is Map && raw['data'] is List) return raw['data'] as List;
+    return const [];
+  }
+
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, String>? query,
@@ -106,6 +122,29 @@ class ApiClient {
     Object? body,
     bool authenticated = true,
   }) async {
+    final raw = await _sendRaw(
+      method,
+      path,
+      query: query,
+      body: body,
+      authenticated: authenticated,
+    );
+    if (raw is Map<String, dynamic>) {
+      return raw;
+    }
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    return {'success': true, 'data': raw};
+  }
+
+  Future<dynamic> _sendRaw(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool authenticated = true,
+  }) async {
     final normalizedPath = path.startsWith('/') ? path : '/$path';
     var uri = Uri.parse('$baseUrl$normalizedPath');
     if (query != null && query.isNotEmpty) {
@@ -143,29 +182,27 @@ class ApiClient {
       );
     }
 
-    Map<String, dynamic>? decoded;
+    dynamic rawDecoded;
     if (response.bodyBytes.isNotEmpty) {
       try {
         final bodyText = utf8.decode(response.bodyBytes, allowMalformed: true);
         if (bodyText.trim().isNotEmpty) {
-          final raw = jsonDecode(bodyText);
-          if (raw is Map<String, dynamic>) {
-            decoded = raw;
-          }
+          rawDecoded = jsonDecode(bodyText);
         }
       } on FormatException {
-        decoded = null;
+        rawDecoded = null;
       }
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      return decoded ?? {'success': true, 'data': null};
+      return rawDecoded;
     }
 
     if (response.statusCode == 401 && authenticated) {
       await _onUnauthorized?.call();
     }
 
+    final decoded = rawDecoded is Map ? rawDecoded : null;
     final detail = decoded?['detail'];
     String msg = 'Request failed (${response.statusCode}).';
     if (detail is String && detail.trim().isNotEmpty) {

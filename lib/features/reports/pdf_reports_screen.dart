@@ -47,6 +47,8 @@ class _PdfReportsScreenState extends State<PdfReportsScreen> {
     _selectedAssessmentId = widget.initialAssessmentId ??
         (assessments.isNotEmpty ? assessments.first.id : null);
     if (_selectedAssessmentId != null && _selectedAssessmentId!.isNotEmpty) {
+      _reportMetadata =
+          provider.reportMetadataForAssessment(_selectedAssessmentId!);
       _loadReportMetadata();
     }
   }

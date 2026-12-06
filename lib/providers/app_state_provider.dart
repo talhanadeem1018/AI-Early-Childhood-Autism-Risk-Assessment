@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../core/constants/app_config.dart';
 import '../core/constants/disclaimers.dart';
@@ -27,10 +28,11 @@ class AppStateProvider extends ChangeNotifier {
     LocalCacheService? cache,
     SyncQueueService? syncQueue,
     DatasetLoaderService? datasets,
-  })  : _session = session ?? SessionService.instance,
-        _cache = cache ?? LocalCacheService.instance,
-        _datasets = datasets ?? DatasetLoaderService.instance {
-    _syncQueue = syncQueue ?? SyncQueueService(api: _session.api, cache: _cache);
+  }) : _session = session ?? SessionService.instance,
+       _cache = cache ?? LocalCacheService.instance,
+       _datasets = datasets ?? DatasetLoaderService.instance {
+    _syncQueue =
+        syncQueue ?? SyncQueueService(api: _session.api, cache: _cache);
     _syncQueue.addListener(notifyListeners);
   }
 
@@ -51,10 +53,17 @@ class AppStateProvider extends ChangeNotifier {
   static const String _screenTimeKey = 'screen_time_v1';
   static const String _activityProgressKey = 'activity_progress_v1';
   static const String _reportsKey = 'reports_v1';
+  static const String _chatHistoryKey = 'chat_history_v1';
+  static const String _cacheOwnerUserKey = 'cache_owner_user_id_v1';
+  static const String _themeModeKey = 'app_theme_mode_v1';
 
   bool _loaded = false;
   Timer? _calendarDayTicker;
-  DateTime _calendarDay = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+  DateTime _calendarDay = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+  );
   ParentProfile? _parentProfile;
   String? _parentAvatarPath;
   bool _profileLoading = false;
@@ -62,6 +71,7 @@ class AppStateProvider extends ChangeNotifier {
   bool _consentAccepted = false;
   DateTime? _consentAcceptedAt;
   String _consentVersion = AppConfig.consentVersion;
+  ThemeMode _themeMode = ThemeMode.light;
 
   List<ChildProfile> _children = [];
   String? _selectedChildId;
@@ -75,8 +85,11 @@ class AppStateProvider extends ChangeNotifier {
   final Map<String, Future<AssessmentRecord>> _submitInFlight = {};
   final Map<String, List<ObservationSessionRecord>> _observationsByChild = {};
   final Map<String, List<ScreenTimeEntry>> _screenTimeByChild = {};
-  final Map<String, Map<String, Map<String, dynamic>>> _activityProgressByChild = {};
+  final Map<String, Map<String, Map<String, dynamic>>>
+  _activityProgressByChild = {};
   final Map<String, List<GeneratedReportRecord>> _reportsByChild = {};
+  final Map<String, Map<String, dynamic>> _reportMetadataByAssessment = {};
+  final Map<String, List<Map<String, dynamic>>> _chatHistoryByChild = {};
 
   List<DevelopmentalActivity> _catalogActivities = [];
   List<GuidedCameraActivity> _guidedCameraActivities = [];
@@ -88,6 +101,14 @@ class AppStateProvider extends ChangeNotifier {
   bool get hasConsent => _consentAccepted;
   DateTime? get consentAcceptedAt => _consentAcceptedAt;
   String get consentVersion => _consentVersion;
+  ThemeMode get themeMode => _themeMode;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    await _cache.write(_themeModeKey, mode.index);
+    notifyListeners();
+  }
+
   ParentProfile? get parentProfile => _parentProfile;
   bool get profileLoading => _profileLoading;
   String? get profileError => _profileError;
@@ -120,6 +141,22 @@ class AppStateProvider extends ChangeNotifier {
   /// the app stays open across midnight.
   DateTime get calendarDay => _calendarDay;
 
+  bool _restoringAccount = false;
+  bool _hasAttemptedAccountRestore = false;
+  String? _activeUserId;
+  Future<String?>? _restoreInFlight;
+
+  /// True while we are re-reading this account's records from the backend.
+  bool get isRestoringAccount => _restoringAccount;
+
+  /// True once at least one backend restore attempt has finished for the
+  /// current authenticated session.
+  bool get hasAttemptedAccountRestore => _hasAttemptedAccountRestore;
+
+  /// An error surfaced by the account restore; screens show a retry state.
+  String? get restoreError => _restoreError;
+  String? _restoreError;
+
   Future<void> initialize() async {
     if (_loaded) return;
     _startCalendarDayTicker();
@@ -130,9 +167,235 @@ class AppStateProvider extends ChangeNotifier {
     _loaded = true;
     notifyListeners();
     if (_session.isAuthenticated) {
-      await syncNow();
-      await refreshParentProfile();
+      await restoreAccountAfterLogin();
+    }
+  }
+
+  /// Clears in-memory account-scoped records when signing out or switching
+  /// parents so the next account can never read or flash stale data.
+  void clearInMemoryAccountState() {
+    _activeUserId = null;
+    _hasAttemptedAccountRestore = false;
+    _restoreError = null;
+    _profileError = null;
+    _parentProfile = null;
+    _parentAvatarPath = null;
+    _consentAccepted = false;
+    _consentAcceptedAt = null;
+    _children = [];
+    _selectedChildId = null;
+    _assessmentsByChild.clear();
+    _draftsByChild.clear();
+    _observationsByChild.clear();
+    _screenTimeByChild.clear();
+    _activityProgressByChild.clear();
+    _reportsByChild.clear();
+    _reportMetadataByAssessment.clear();
+    _chatHistoryByChild.clear();
+    notifyListeners();
+  }
+
+  /// Restores every persisted record belonging to the currently signed-in
+  /// parent from the backend, which is authoritative. Called at startup,
+  /// after login, and on Settings retry.
+  ///
+  /// Returns `null` when all critical account records were loaded, or an error
+  /// message when a backend request failed so callers can distinguish a failed
+  /// restore from a genuinely empty account.
+  Future<String?> restoreAccountAfterLogin() {
+    final existing = _restoreInFlight;
+    if (existing != null) return existing;
+    final future = _performRestoreAccountAfterLogin();
+    _restoreInFlight = future;
+    return future.whenComplete(() => _restoreInFlight = null);
+  }
+
+  Future<String?> _performRestoreAccountAfterLogin() async {
+    _restoringAccount = true;
+    _restoreError = null;
+    _profileError = null;
+    notifyListeners();
+
+    final fatal = <String>[];
+    try {
+      final currentUid = _session.user?.id;
+      final cachedOwner = await _cache.read<String>(_cacheOwnerUserKey);
+
+      // Only wipe account-scoped state when switching to a different parent,
+      // never before a same-user retry (which would discard cached data on failure).
+      final switchingAccount =
+          currentUid != null &&
+          ((_activeUserId != null && _activeUserId != currentUid) ||
+              (cachedOwner != null && cachedOwner != currentUid));
+
+      if (switchingAccount) {
+        clearInMemoryAccountState();
+        await _clearAccountScopedCache();
+      }
+
+      if (currentUid != null && currentUid.isNotEmpty) {
+        _activeUserId = currentUid;
+        await _cache.write(_cacheOwnerUserKey, currentUid);
+      }
+
+      // Flush queued offline mutations first without discarding unsynced items.
+      try {
+        await _syncQueue.flush();
+      } catch (_) {}
+
+      // 1. Parent profile.
+      try {
+        final profile = await _fetchParentProfileStrict();
+        if (profile != null) {
+          _parentProfile = profile;
+        }
+      } on ApiException catch (err) {
+        if (!err.isUnauthorized) {
+          _profileError = err.message;
+          fatal.add(err.message);
+        }
+      } on Exception catch (err) {
+        final msg = err.toString().replaceFirst('Exception: ', '');
+        _profileError = msg;
+        fatal.add(msg);
+      }
+
+      // 2. Registered children. A network/server failure must NOT be treated
+      //    as an empty account; only an explicit list from the backend counts.
+      List<ChildProfile>? serverChildren;
+      try {
+        serverChildren = await _fetchChildrenStrict();
+      } on ApiException catch (err) {
+        if (!err.isUnauthorized) {
+          fatal.add(err.message);
+        }
+      } on Exception catch (err) {
+        fatal.add(err.toString().replaceFirst('Exception: ', ''));
+      }
+
+      if (serverChildren != null) {
+        final localPhotosById = {
+          for (final c in _children)
+            if (c.localPhotoPath != null && c.localPhotoPath!.isNotEmpty)
+              c.id: c.localPhotoPath!,
+        };
+        final hydrated = serverChildren.map((child) {
+          final localPhoto = localPhotosById[child.id];
+          return localPhoto != null
+              ? child.copyWith(localPhotoPath: localPhoto)
+              : child;
+        }).toList();
+
+        _children = _reconcileLocalPendingChildren(hydrated);
+        _selectedChildId = _restoreSelectedChild(_children);
+        await _saveChildrenCache();
+        await _cache.write(_selectedChildKey, _selectedChildId);
+
+        // Drop stale child keys that no longer belong to this parent's children.
+        final validChildIds = _children.map((c) => c.id).toSet();
+        _assessmentsByChild.removeWhere((k, _) => !validChildIds.contains(k));
+        _draftsByChild.removeWhere((k, _) => !validChildIds.contains(k));
+        _observationsByChild.removeWhere((k, _) => !validChildIds.contains(k));
+        _screenTimeByChild.removeWhere((k, _) => !validChildIds.contains(k));
+        _activityProgressByChild.removeWhere(
+          (k, _) => !validChildIds.contains(k),
+        );
+        _reportsByChild.removeWhere((k, _) => !validChildIds.contains(k));
+        _chatHistoryByChild.removeWhere((k, _) => !validChildIds.contains(k));
+        notifyListeners();
+
+        // 3. Child-specific records for every child (selected child first).
+        final orderedChildren = [
+          ?activeChild,
+          ..._children.where((c) => c.id != activeChild?.id),
+        ];
+        for (final child in orderedChildren) {
+          if (child.isPendingSync) continue;
+          try {
+            await refreshChildModules(child.id);
+          } on ApiException catch (err) {
+            if (err.statusCode != 404 && !err.isUnauthorized) {
+              fatal.add(err.message);
+            }
+          } on Exception catch (err) {
+            fatal.add(err.toString().replaceFirst('Exception: ', ''));
+          }
+        }
+      }
+
+      // 4. Consent record.
       await refreshConsentFromServer();
+
+      _restoreError = fatal.isEmpty ? null : fatal.first;
+      _hasAttemptedAccountRestore = true;
+      notifyListeners();
+      return _restoreError;
+    } finally {
+      _restoringAccount = false;
+      _hasAttemptedAccountRestore = true;
+      notifyListeners();
+    }
+  }
+
+  Future<ParentProfile?> _fetchParentProfileStrict() async {
+    final resp = await _session.api.get('${AppConfig.apiPrefix}/profile');
+    final data = resp['data'];
+    if (data is Map) {
+      return ParentProfile.fromJson(Map<String, dynamic>.from(data))
+          .copyWith(localPhotoPath: _parentAvatarPath);
+    }
+    return null;
+  }
+
+  Future<List<ChildProfile>> _fetchChildrenStrict() async {
+    final resp = await _session.api.get('${AppConfig.apiPrefix}/children/');
+    final data = resp['data'];
+    if (data is List) {
+      return data
+          .whereType<Map>()
+          .map((m) => ChildProfile.fromJson(Map<String, dynamic>.from(m)))
+          .toList();
+    }
+    throw const ApiException(502, 'Unexpected response while loading children.');
+  }
+
+  /// Keeps locally-created (unsynced) children while merging in the
+  /// authoritative backend list. No server row is dropped or duplicated.
+  List<ChildProfile> _reconcileLocalPendingChildren(
+    List<ChildProfile> serverChildren,
+  ) {
+    final serverIds = serverChildren.map((c) => c.id).toSet();
+    final pending =
+        _children.where((c) => c.isPendingSync && !serverIds.contains(c.id));
+    return [...pending, ...serverChildren];
+  }
+
+  /// Restores the previously selected child when it still exists, otherwise
+  /// falls back to the first child. Never selects a child of another account.
+  String? _restoreSelectedChild(List<ChildProfile> children) {
+    final ids = children.map((c) => c.id).toSet();
+    final saved = _selectedChildId;
+    if (saved != null && ids.contains(saved)) return saved;
+    if (children.isNotEmpty) return children.first.id;
+    return null;
+  }
+
+  Future<void> _clearAccountScopedCache() async {
+    // Removes all data-keyed entries so a re-login cannot surface stale
+    // records of a previous account. Consent/theme/avatar are device or
+    // account settings handled separately below.
+    for (final key in const [
+      _childrenKey,
+      _selectedChildKey,
+      _assessmentsKey,
+      _draftsKey,
+      _observationsKey,
+      _screenTimeKey,
+      _activityProgressKey,
+      _reportsKey,
+      _chatHistoryKey,
+    ]) {
+      await _cache.remove(key);
     }
   }
 
@@ -143,17 +406,40 @@ class AppStateProvider extends ChangeNotifier {
     try {
       final resp = await _session.api.get('${AppConfig.apiPrefix}/consent');
       final data = resp['data'];
-      if (data is! Map) return;
+      if (data is! Map) {
+        final hasQueuedAccept = _syncQueue.items.any(
+          (i) => i.operationType == 'consent_accept',
+        );
+        if (!hasQueuedAccept && _consentAccepted) {
+          _consentAccepted = false;
+          _consentAcceptedAt = null;
+          await _cache.remove(_consentKey);
+          notifyListeners();
+        }
+        return;
+      }
       final acceptedAt = DateTime.tryParse(
         (data['accepted_at'] ?? '').toString(),
       );
-      final granted = data['withdrawn_at'] == null &&
+      final granted =
+          data['withdrawn_at'] == null &&
           data['general_consent'] == true &&
           acceptedAt != null;
-      if (!granted) return;
+      if (!granted) {
+        final hasQueuedAccept = _syncQueue.items.any(
+          (i) => i.operationType == 'consent_accept',
+        );
+        if (!hasQueuedAccept && _consentAccepted) {
+          _consentAccepted = false;
+          _consentAcceptedAt = null;
+          await _cache.remove(_consentKey);
+          notifyListeners();
+        }
+        return;
+      }
       _consentAccepted = true;
-      _consentVersion =
-          (data['consent_version'] ?? AppConfig.consentVersion).toString();
+      _consentVersion = (data['consent_version'] ?? AppConfig.consentVersion)
+          .toString();
       _consentAcceptedAt = acceptedAt;
       await _cache.write(_consentKey, {
         'accepted': true,
@@ -270,12 +556,11 @@ class AppStateProvider extends ChangeNotifier {
     );
     final data = resp['data'];
     if (data is Map) {
-      _parentProfile = ParentProfile.fromJson(
-        Map<String, dynamic>.from(data),
-      ).copyWith(
-        localPhotoPath: _parentAvatarPath,
-        clearLocalPhoto: removePhoto,
-      );
+      _parentProfile = ParentProfile.fromJson(Map<String, dynamic>.from(data))
+          .copyWith(
+            localPhotoPath: _parentAvatarPath,
+            clearLocalPhoto: removePhoto,
+          );
     } else {
       await refreshParentProfile();
     }
@@ -300,11 +585,20 @@ class AppStateProvider extends ChangeNotifier {
     final consent = await _cache.readMap(_consentKey);
     if (consent != null && consent['withdrawn_at'] == null) {
       _consentAccepted = consent['accepted'] == true;
-      _consentVersion = (consent['consent_version'] ?? AppConfig.consentVersion).toString();
-      _consentAcceptedAt = DateTime.tryParse((consent['accepted_at'] ?? '').toString());
+      _consentVersion = (consent['consent_version'] ?? AppConfig.consentVersion)
+          .toString();
+      _consentAcceptedAt = DateTime.tryParse(
+        (consent['accepted_at'] ?? '').toString(),
+      );
     }
 
     _parentAvatarPath = await _cache.read<String>(_parentAvatarKey);
+
+    final storedTheme = await _cache.read<int>(_themeModeKey);
+    _themeMode = ThemeMode.values.firstWhere(
+      (e) => e.index == storedTheme,
+      orElse: () => ThemeMode.light,
+    );
 
     final rawChildren = await _cache.readList(_childrenKey);
     _children = rawChildren.map(ChildProfile.fromJson).toList();
@@ -317,7 +611,9 @@ class AppStateProvider extends ChangeNotifier {
         if (list is List) {
           _assessmentsByChild[cid] = list
               .whereType<Map>()
-              .map((m) => AssessmentRecord.fromJson(Map<String, dynamic>.from(m)))
+              .map(
+                (m) => AssessmentRecord.fromJson(Map<String, dynamic>.from(m)),
+              )
               .toList();
         }
       });
@@ -357,7 +653,9 @@ class AppStateProvider extends ChangeNotifier {
         if (list is List) {
           _screenTimeByChild[cid] = list
               .whereType<Map>()
-              .map((m) => ScreenTimeEntry.fromJson(Map<String, dynamic>.from(m)))
+              .map(
+                (m) => ScreenTimeEntry.fromJson(Map<String, dynamic>.from(m)),
+              )
               .toList();
         }
       });
@@ -394,11 +692,29 @@ class AppStateProvider extends ChangeNotifier {
         }
       });
     }
+
+    final rawChat = await _cache.readMap(_chatHistoryKey);
+    if (rawChat != null) {
+      _chatHistoryByChild.clear();
+      rawChat.forEach((cid, list) {
+        if (list is List) {
+          _chatHistoryByChild[cid] = list
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList();
+        }
+      });
+    }
   }
 
   Future<void> syncNow() async {
     await _syncQueue.flush();
     await refreshChildrenFromServer();
+    // A pull can fail without throwing (the helper keeps cached children). If
+    // the list is still unknown this is a real error, not an empty account.
+    if (_children.isEmpty && _session.isAuthenticated) {
+      await restoreAccountAfterLogin();
+    }
   }
 
   // ==================== CONSENT ====================
@@ -449,16 +765,29 @@ class AppStateProvider extends ChangeNotifier {
   }
 
   Future<void> withdrawConsent() async {
+    final withdrawnAt = DateTime.now().toUtc();
     _consentAccepted = false;
     await _cache.write(_consentKey, {
       'accepted': false,
       'consent_version': _consentVersion,
-      'withdrawn_at': DateTime.now().toUtc().toIso8601String(),
+      'withdrawn_at': withdrawnAt.toIso8601String(),
     });
     notifyListeners();
     try {
       await _session.api.post('${AppConfig.apiPrefix}/consent/withdraw');
-    } catch (_) {}
+    } on ApiException catch (err) {
+      if (!err.isNetworkError) rethrow;
+      await _syncQueue.enqueue(
+        SyncQueueItem(
+          id: 'consent_withdraw_${withdrawnAt.millisecondsSinceEpoch}',
+          operationType: 'consent_withdraw',
+          endpoint: '${AppConfig.apiPrefix}/consent/withdraw',
+          method: 'POST',
+          payload: const {},
+          createdAt: withdrawnAt,
+        ),
+      );
+    }
   }
 
   // ==================== CHILD PROFILES ====================
@@ -473,16 +802,13 @@ class AppStateProvider extends ChangeNotifier {
             if (c.localPhotoPath != null && c.localPhotoPath!.isNotEmpty)
               c.id: c.localPhotoPath!,
         };
-        final serverChildren = data
-            .whereType<Map>()
-            .map((m) {
-              final child = ChildProfile.fromJson(Map<String, dynamic>.from(m));
-              final localPhoto = localPhotosById[child.id];
-              return localPhoto != null
-                  ? child.copyWith(localPhotoPath: localPhoto)
-                  : child;
-            })
-            .toList();
+        final serverChildren = data.whereType<Map>().map((m) {
+          final child = ChildProfile.fromJson(Map<String, dynamic>.from(m));
+          final localPhoto = localPhotosById[child.id];
+          return localPhoto != null
+              ? child.copyWith(localPhotoPath: localPhoto)
+              : child;
+        }).toList();
         // Preserve any unsynced local children
         final pending = _children.where((c) => c.isPendingSync).toList();
         _children = [...pending, ...serverChildren];
@@ -498,15 +824,29 @@ class AppStateProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> selectChild(String childId) async {
+  Future<String?> selectChild(String childId) async {
     _selectedChildId = childId;
     await _cache.write(_selectedChildKey, childId);
     notifyListeners();
-    await refreshChildModules(childId);
+    try {
+      await refreshChildModules(childId);
+      _restoreError = null;
+    } on ApiException catch (err) {
+      _restoreError = err.message;
+    } catch (err) {
+      _restoreError = err.toString().replaceFirst('Exception: ', '');
+    }
+    notifyListeners();
+    return _restoreError;
   }
 
+  /// Loads everything the app needs for [childId]: assessment history,
+  /// the in-progress draft, PDF report metadata, chatbot history,
+  /// observations, screen-time and activity progress.
+  /// Assessment-history failures propagate so the caller can report them;
+  /// the remaining modules keep their cached values on a transient error.
   Future<void> refreshChildModules(String childId) async {
-    await refreshAssessmentHistory(childId);
+    await _refreshAssessmentHistory(childId, throwOnError: true);
 
     try {
       final draft = await fetchActiveDraft(childId);
@@ -523,6 +863,50 @@ class AppStateProvider extends ChangeNotifier {
         _draftsByChild.remove(childId);
         await _saveMapCache(_draftsKey, _draftsByChild);
       }
+    } catch (_) {}
+
+    // PDF report metadata for completed assessments of this child.
+    final assessments = _assessmentsByChild[childId] ?? const [];
+    if (assessments.isNotEmpty) {
+      final pendingReports = (_reportsByChild[childId] ?? const [])
+          .where((r) => r.isPendingSync)
+          .toList();
+      final fetchedReports = <GeneratedReportRecord>[];
+      for (final assessment in assessments) {
+        if (assessment.id.isEmpty) continue;
+        try {
+          final meta = await getAssessmentReportMetadata(assessment.id);
+          _reportMetadataByAssessment[assessment.id] = meta;
+          final rawReport = meta['report'];
+          if (rawReport is Map) {
+            final map = Map<String, dynamic>.from(rawReport);
+            map['child_id'] ??= childId;
+            map['assessment_id'] ??= assessment.id;
+            fetchedReports.add(GeneratedReportRecord.fromJson(map));
+          }
+        } catch (_) {}
+      }
+      if (fetchedReports.isNotEmpty || pendingReports.isNotEmpty) {
+        _reportsByChild[childId] = [...pendingReports, ...fetchedReports];
+        await _saveMapCache(
+          _reportsKey,
+          _reportsByChild.map(
+            (k, v) => MapEntry(k, v.map((e) => e.toJson()).toList()),
+          ),
+        );
+      }
+    }
+
+    // Existing chatbot history for this child.
+    try {
+      final chatList = await _session.api.getList(
+        '${AppConfig.apiPrefix}/chatbot/history/$childId',
+      );
+      _chatHistoryByChild[childId] = chatList
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+      await _saveMapCache(_chatHistoryKey, _chatHistoryByChild);
     } catch (_) {}
 
     try {
@@ -761,10 +1145,7 @@ class AppStateProvider extends ChangeNotifier {
     final resp = await _session.api.post(
       '${AppConfig.apiPrefix}/assessment/follow-ups',
       query: {'language': lang},
-      body: {
-        'child_id': childId,
-        'answers': answers,
-      },
+      body: {'child_id': childId, 'answers': answers},
     );
     return FollowUpReviewResponse.fromJson(
       Map<String, dynamic>.from((resp['data'] as Map?) ?? {}),
@@ -857,7 +1238,9 @@ class AppStateProvider extends ChangeNotifier {
     final draft = _draftsByChild[childId];
     if (draft == null || draft['answers'] is! Map) return {};
     return Map<String, String>.from(
-      (draft['answers'] as Map).map((k, v) => MapEntry(k.toString(), v.toString())),
+      (draft['answers'] as Map).map(
+        (k, v) => MapEntry(k.toString(), v.toString()),
+      ),
     );
   }
 
@@ -894,22 +1277,18 @@ class AppStateProvider extends ChangeNotifier {
     );
   }
 
-  Future<void> refreshAssessmentHistory(
-    String childId, {
-    String? language,
-  }) {
+  Future<void> refreshAssessmentHistory(String childId, {String? language}) {
     final existing = _historyRefreshInFlight[childId];
     if (existing != null) return existing;
     final future = _refreshAssessmentHistory(childId, language: language);
     _historyRefreshInFlight[childId] = future;
-    return future.whenComplete(
-      () => _historyRefreshInFlight.remove(childId),
-    );
+    return future.whenComplete(() => _historyRefreshInFlight.remove(childId));
   }
 
   Future<void> _refreshAssessmentHistory(
     String childId, {
     String? language,
+    bool throwOnError = false,
   }) async {
     final lang = language ?? NurtureLanguage.current;
     try {
@@ -930,7 +1309,9 @@ class AppStateProvider extends ChangeNotifier {
         );
         notifyListeners();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (throwOnError) rethrow;
+    }
   }
 
   Future<AssessmentRecord> fetchAssessmentDetails(
@@ -995,9 +1376,9 @@ class AppStateProvider extends ChangeNotifier {
     final record = AssessmentRecord.fromJson(
       Map<String, dynamic>.from(resp['data'] as Map),
     );
-    _assessmentsByChild.putIfAbsent(child.id, () => []).removeWhere(
-          (item) => item.id == record.id,
-        );
+    _assessmentsByChild
+        .putIfAbsent(child.id, () => [])
+        .removeWhere((item) => item.id == record.id);
     _assessmentsByChild.putIfAbsent(child.id, () => []).insert(0, record);
     await clearAssessmentDraft(child.id);
     await _saveMapCache(
@@ -1138,7 +1519,8 @@ class AppStateProvider extends ChangeNotifier {
         break;
       }
     }
-    final limit = (matched?['daily_limit_minutes'] as num?)?.toInt() ??
+    final limit =
+        (matched?['daily_limit_minutes'] as num?)?.toInt() ??
         (ageMonths >= 24 ? 60 : 0);
     final label = (matched?['label'] ?? '0-60 months').toString();
     final exceeds = minutes > limit;
@@ -1284,7 +1666,9 @@ class AppStateProvider extends ChangeNotifier {
 
   // ==================== MODULE 4: HOME GUIDANCE ====================
 
-  List<DevelopmentalActivity> recommendedActivitiesForChild(ChildProfile child) {
+  List<DevelopmentalActivity> recommendedActivitiesForChild(
+    ChildProfile child,
+  ) {
     final ageMonths = AgeUtils.calculateAgeInMonths(child.dateOfBirth);
     final assessments = assessmentsForChild(child.id);
     final latest = assessments.isNotEmpty ? assessments.first : null;
@@ -1327,7 +1711,9 @@ class AppStateProvider extends ChangeNotifier {
     }
 
     final eligible = _catalogActivities
-        .where((a) => ageMonths >= a.minAgeMonths && ageMonths <= a.maxAgeMonths)
+        .where(
+          (a) => ageMonths >= a.minAgeMonths && ageMonths <= a.maxAgeMonths,
+        )
         .map((a) {
           final prog = progressMap[a.activityId];
           final status = (prog?['status'] ?? 'pending').toString();
@@ -1344,8 +1730,8 @@ class AppStateProvider extends ChangeNotifier {
           final reason = flagged.contains(a.domain)
               ? 'Prioritized for ${a.domain.replaceAll('_', ' ')} from latest assessment.'
               : (latest == null
-                  ? 'Age-appropriate home activity for $ageMonths months.'
-                  : 'Recommended for $ageMonths months in ${a.domain.replaceAll('_', ' ')}.');
+                    ? 'Age-appropriate home activity for $ageMonths months.'
+                    : 'Recommended for $ageMonths months in ${a.domain.replaceAll('_', ' ')}.');
 
           return a.copyWith(
             relevanceScore: score,
@@ -1375,8 +1761,9 @@ class AppStateProvider extends ChangeNotifier {
       'activity_code': activityCode,
       'status': status,
       'parent_notes': parentNotes,
-      'completed_at':
-          status == 'completed' ? DateTime.now().toUtc().toIso8601String() : null,
+      'completed_at': status == 'completed'
+          ? DateTime.now().toUtc().toIso8601String()
+          : null,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
     await _saveMapCache(_activityProgressKey, _activityProgressByChild);
@@ -1410,7 +1797,13 @@ class AppStateProvider extends ChangeNotifier {
     }
   }
 
-  // ==================== MODULE 5: REPORTS ====================
+  // ==================== MODULE 5: REPORTS & CHAT HISTORY ====================
+
+  Map<String, dynamic>? reportMetadataForAssessment(String assessmentId) =>
+      _reportMetadataByAssessment[assessmentId];
+
+  List<Map<String, dynamic>> chatHistoryForChild(String childId) =>
+      List.unmodifiable(_chatHistoryByChild[childId] ?? const []);
 
   List<GeneratedReportRecord> reportsForChild(String childId) {
     final list = _reportsByChild[childId] ?? const [];
@@ -1442,7 +1835,10 @@ class AppStateProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> deleteReportRecord(String childId, GeneratedReportRecord report) async {
+  Future<void> deleteReportRecord(
+    String childId,
+    GeneratedReportRecord report,
+  ) async {
     _reportsByChild[childId]?.removeWhere((r) => r.id == report.id);
     await _saveMapCache(
       _reportsKey,
@@ -1463,10 +1859,7 @@ class AppStateProvider extends ChangeNotifier {
   }
 
   Future<void> _saveChildrenCache() async {
-    await _cache.write(
-      _childrenKey,
-      _children.map((e) => e.toJson()).toList(),
-    );
+    await _cache.write(_childrenKey, _children.map((e) => e.toJson()).toList());
   }
 
   Future<void> _saveMapCache(String key, Map<String, dynamic> map) async {

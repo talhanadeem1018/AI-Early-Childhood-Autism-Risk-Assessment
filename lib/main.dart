@@ -19,18 +19,28 @@ class MyApp extends StatelessWidget {
   final SessionService? session;
   final AppStateProvider? state;
 
+  AppStateProvider get _provider => state ?? AppStateProvider.instance;
+
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
-      valueListenable: NurtureLanguage.localeNotifier,
-      builder: (context, lang, _) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        NurtureLanguage.localeNotifier,
+        _provider,
+      ]),
+      builder: (context, _) {
         return MaterialApp(
           title: 'NurtureSteps',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: _provider.themeMode,
           builder: (context, child) {
             return Directionality(
-              textDirection: lang == 'ur' ? TextDirection.rtl : TextDirection.ltr,
+              textDirection:
+                  NurtureLanguage.current == 'ur'
+                      ? TextDirection.rtl
+                      : TextDirection.ltr,
               child: child ?? const SizedBox.shrink(),
             );
           },

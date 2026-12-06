@@ -146,11 +146,28 @@ class LocalCacheService {
     await _persist();
   }
 
+  /// Drops every cached record. Used on sign-out so a different account can
+  /// never read the previous parent's local data. The encryption key lives in
+  /// secure storage and is intentionally kept (device identity, not data).
   Future<void> clearAll() async {
     _memoryStore.clear();
     final file = await _cacheFile();
     if (file != null && await file.exists()) {
       await file.delete();
     }
+  }
+
+  /// Removes the data records for the signed-in account while keeping
+  /// non-personal settings (theme) that are not account-scoped.
+  Future<void> clearDataRecords(
+    Iterable<String> dataKeys, {
+    Iterable<String> keep = const <String>[],
+  }) async {
+    await initialize();
+    for (final key in dataKeys) {
+      if (keep.contains(key)) continue;
+      _memoryStore.remove(key);
+    }
+    await _persist();
   }
 }

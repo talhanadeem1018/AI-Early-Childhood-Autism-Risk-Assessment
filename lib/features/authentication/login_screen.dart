@@ -56,6 +56,9 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
+      // Drop data cached for the previous session (possibly another account)
+      // before the provider re-reads this account's records from the backend.
+      await _session.clearDataCache();
     } catch (err) {
       if (!mounted) return;
       setState(() {

@@ -59,6 +59,20 @@ class SessionService extends ChangeNotifier {
   static const String _userIdKey = 'nurturesteps_user_id';
   static const String _userEmailKey = 'nurturesteps_user_email';
 
+  /// Cache namespace shared by all accounts. A single log-out wipes the whole
+  /// cache, so two accounts on one device can never see each other's data.
+  static const List<String> dataCacheKeys = <String>[
+    'child_profiles_v1',
+    'selected_child_id_v1',
+    'assessments_v1',
+    'assessment_drafts_v1',
+    'observations_v1',
+    'screen_time_v1',
+    'activity_progress_v1',
+    'reports_v1',
+    'chat_history_v1',
+  ];
+
   final FlutterSecureStorage _storage;
   final bool _skipSupabaseInit;
   final PinLockService _pinLock;
@@ -588,6 +602,53 @@ class SessionService extends ChangeNotifier {
     } catch (err) {
       throw mapAuthException(err);
     }
+  }
+
+  /// Changes the password for the currently signed-in parent after verifying
+  /// [currentPassword] against the auth backend and updating via Supabase Auth.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final currentUser = _user;
+    if (currentUser == null || currentUser.email.trim().isEmpty) {
+      throw const ApiException(401, 'Please sign in again before changing your password.');
+    }
+
+    // 1. Verify current password against FastAPI /auth/login.
+    await login(email: currentUser.email, password: currentPassword);
+
+    // 2. Establish a Supabase session and update the password.
+    await initializeSupabase();
+    if (!_supabaseReady) {
+      throw const ApiException(
+        503,
+        'Direct password change requires Supabase connectivity. Try sending a password reset link to your email.',
+      );
+    }
+
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: currentUser.email,
+        password: currentPassword,
+      );
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+      // Re-authenticate with the new password so stored FastAPI tokens stay valid.
+      await login(email: currentUser.email, password: newPassword);
+    } catch (err) {
+      throw mapAuthException(err);
+    }
+  }
+
+  /// Wipes all locally cached data records of the current session. Safe to
+  /// call at the end of a login too: it never deletes server records.
+  Future<void> clearDataCache() async {
+    await LocalCacheService.instance.clearDataRecords(
+      dataCacheKeys,
+      keep: const <String>['parent_consent_v1', 'app_theme_mode_v1'],
+    );
   }
 
   Future<void> logout({bool clearLocalCache = true}) async {

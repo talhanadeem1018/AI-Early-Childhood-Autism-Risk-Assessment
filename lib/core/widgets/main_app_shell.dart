@@ -113,6 +113,7 @@ class _MainAppShellState extends State<MainAppShell> {
           SettingsScreen(
             session: _session,
             state: _provider,
+            onBack: () => setState(() => _currentIndex = 0),
           ),
         ];
 
