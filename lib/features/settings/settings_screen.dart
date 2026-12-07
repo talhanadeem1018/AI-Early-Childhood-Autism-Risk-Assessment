@@ -471,7 +471,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           child: ClipOval(
             child: ChildAvatar(
-              photoUrlOrPath: profile?.localPhotoPath,
+              avatarId: profile?.avatarId ?? 'bear',
               radius: 32,
               defaultIcon: Icons.person_rounded,
               showBorder: false,

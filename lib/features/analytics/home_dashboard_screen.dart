@@ -42,18 +42,21 @@ class HomeDashboardScreen extends StatelessWidget {
         }
 
         final assessments = provider.assessmentsForChild(child.id);
-        final latestAssessment =
-            assessments.isNotEmpty ? assessments.first : null;
+        final latestAssessment = assessments.isNotEmpty
+            ? assessments.first
+            : null;
         final hasDraft = provider.hasActiveDraft(child.id);
         final observations = provider.observationsForChild(child.id);
         final latestObs = observations.isNotEmpty ? observations.first : null;
-        final todayScreenMins =
-            provider.dailyScreenTimeTotal(child.id, DateTime.now());
-        final guideline =
-            provider.whoGuidelineForChild(child, todayScreenMins);
+        final todayScreenMins = provider.dailyScreenTimeTotal(
+          child.id,
+          DateTime.now(),
+        );
+        final guideline = provider.whoGuidelineForChild(child, todayScreenMins);
         final activities = provider.recommendedActivitiesForChild(child);
-        final completedCount =
-            activities.where((a) => a.progressStatus == 'completed').length;
+        final completedCount = activities
+            .where((a) => a.progressStatus == 'completed')
+            .length;
 
         return AppShellScaffold(
           title: 'NurtureSteps',
@@ -134,10 +137,8 @@ class HomeDashboardScreen extends StatelessWidget {
                         onPressed: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => AssessmentScreen(
-                              child: child,
-                              state: provider,
-                            ),
+                            builder: (_) =>
+                                AssessmentScreen(child: child, state: provider),
                           ),
                         ),
                         child: Text(NurtureLanguage.t('Start', 'شروع کریں')),
@@ -174,10 +175,8 @@ class HomeDashboardScreen extends StatelessWidget {
                         onPressed: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => AssessmentScreen(
-                              child: child,
-                              state: provider,
-                            ),
+                            builder: (_) =>
+                                AssessmentScreen(child: child, state: provider),
                           ),
                         ),
                         child: Text(NurtureLanguage.t('Resume', 'جاری رکھیں')),
@@ -199,16 +198,16 @@ class HomeDashboardScreen extends StatelessWidget {
                         value: latestAssessment == null
                             ? NurtureLanguage.t('Not done', 'مکمل نہیں')
                             : latestAssessment.concernLevel
-                                .replaceAll('_', ' ')
-                                .toUpperCase(),
+                                  .replaceAll('_', ' ')
+                                  .toUpperCase(),
                         subtitle: latestAssessment == null
                             ? NurtureLanguage.t('Tap to start', 'شروع کریں')
                             : (latestAssessment.concernPercentage != null
-                                ? '${latestAssessment.concernPercentage!.toStringAsFixed(0)}% score'
-                                : NurtureLanguage.t(
-                                    'Insufficient info',
-                                    'ناکافی معلومات',
-                                  )),
+                                  ? '${latestAssessment.concernPercentage!.toStringAsFixed(0)}% score'
+                                  : NurtureLanguage.t(
+                                      'Insufficient info',
+                                      'ناکافی معلومات',
+                                    )),
                         color: AppTheme.primaryTeal,
                         icon: Icons.assignment_turned_in_outlined,
                         onTap: () => Navigator.push(
@@ -227,8 +226,7 @@ class HomeDashboardScreen extends StatelessWidget {
                       child: _MetricTile(
                         title: 'Today Screen Time',
                         value: '${todayScreenMins}m',
-                        subtitle:
-                            'WHO limit: ${guideline['limit']}m/day',
+                        subtitle: 'WHO limit: ${guideline['limit']}m/day',
                         color: guideline['exceeds'] == true
                             ? AppTheme.moderateColor
                             : AppTheme.softBlue,
@@ -379,7 +377,8 @@ class HomeDashboardScreen extends StatelessWidget {
                   icon: Icons.insights_rounded,
                   color: AppTheme.deepTeal,
                   title: '5. Developmental Progress & Analytics',
-                  subtitle: 'Domain charts, CDC milestones, concern & screen trends',
+                  subtitle:
+                      'Domain charts, CDC milestones, concern & screen trends',
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -450,7 +449,7 @@ class _ChildHeaderCard extends StatelessWidget {
         children: [
           ChildAvatar(
             radius: 30,
-            photoUrlOrPath: child.localPhotoPath,
+            avatarId: child.avatarId,
             backgroundColor: Colors.white.withValues(alpha: 0.2),
             showBorder: false,
           ),
@@ -526,8 +525,11 @@ class _MetricTile extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Icon(icon, color: color, size: 20),
-                  const Icon(Icons.arrow_forward_ios,
-                      size: 12, color: AppTheme.textMuted),
+                  const Icon(
+                    Icons.arrow_forward_ios,
+                    size: 12,
+                    color: AppTheme.textMuted,
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -629,10 +631,7 @@ class _DoctorNurtureInteractiveCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const InteractiveMedicalMascot(
-              size: 54,
-              showSpeechBubble: true,
-            ),
+            const InteractiveMedicalMascot(size: 54, showSpeechBubble: true),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -649,7 +648,11 @@ class _DoctorNurtureInteractiveCard extends StatelessWidget {
                         ),
                       ),
                       SizedBox(width: 6),
-                      Icon(Icons.verified_rounded, size: 16, color: AppTheme.primaryTeal),
+                      Icon(
+                        Icons.verified_rounded,
+                        size: 16,
+                        color: AppTheme.primaryTeal,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 2),

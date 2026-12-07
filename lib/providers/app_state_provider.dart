@@ -327,9 +327,7 @@ class AppStateProvider extends ChangeNotifier {
     final resp = await _session.api.get('${AppConfig.apiPrefix}/profile');
     final data = resp['data'];
     if (data is Map) {
-      return ParentProfile.fromJson(
-        Map<String, dynamic>.from(data),
-      ).copyWith(clearLocalPhoto: true);
+      return ParentProfile.fromJson(Map<String, dynamic>.from(data));
     }
     return null;
   }
@@ -506,7 +504,7 @@ class AppStateProvider extends ChangeNotifier {
       if (data is Map) {
         _parentProfile = ParentProfile.fromJson(
           Map<String, dynamic>.from(data),
-        ).copyWith(clearLocalPhoto: true);
+        );
       }
     } on ApiException catch (err) {
       // Keep whatever was loaded before; report the failure to the screen.
@@ -523,26 +521,13 @@ class AppStateProvider extends ChangeNotifier {
     String? relationship,
     String? relationshipOther,
     String? avatarId,
-    String? localPhotoPath,
-    bool removePhoto = false,
   }) async {
-    // Temporary compatibility for the existing predefined-avatar screen.
-    final legacyId = localPhotoPath == null
-        ? null
-        : RegExp(
-            r'^assets/avatars/([a-z]+)\.png$',
-          ).firstMatch(localPhotoPath)?.group(1);
-    final selectedAvatar =
-        avatarId ?? legacyId ?? (removePhoto ? 'bear' : null);
-    if (localPhotoPath != null && legacyId == null) {
-      throw const ApiException(422, 'Choose a predefined avatar.');
-    }
     final body = <String, dynamic>{
       if (fullName != null) 'full_name': fullName.trim(),
       'relationship': ?relationship,
       if (relationshipOther != null)
         'relationship_other': relationshipOther.trim(),
-      'avatar_id': ?selectedAvatar,
+      'avatar_id': ?avatarId,
     };
     final resp = await _session.api.put(
       '${AppConfig.apiPrefix}/profile',
@@ -552,9 +537,7 @@ class AppStateProvider extends ChangeNotifier {
     if (data is! Map) {
       throw const ApiException(502, 'Unexpected profile response.');
     }
-    _parentProfile = ParentProfile.fromJson(
-      Map<String, dynamic>.from(data),
-    ).copyWith(clearLocalPhoto: true);
+    _parentProfile = ParentProfile.fromJson(Map<String, dynamic>.from(data));
     notifyListeners();
   }
 
@@ -592,10 +575,7 @@ class AppStateProvider extends ChangeNotifier {
     );
 
     final rawChildren = await _cache.readList(_childrenKey);
-    _children = rawChildren
-        .map(ChildProfile.fromJson)
-        .map((c) => c.copyWith(clearLocalPhoto: true))
-        .toList();
+    _children = rawChildren.map(ChildProfile.fromJson).toList();
     await _saveChildrenCache();
     _selectedChildId = await _cache.read<String>(_selectedChildKey);
 
@@ -962,13 +942,7 @@ class AppStateProvider extends ChangeNotifier {
     String relationshipOther = '',
     String phone = '',
     String? avatarId,
-    File? photoFile,
-    Uint8List? photoBytes,
-    String? photoDataUrl,
   }) async {
-    if (photoFile != null || photoBytes != null || photoDataUrl != null) {
-      throw const ApiException(422, 'Choose a predefined avatar.');
-    }
     final payload = {
       'child_name': childName.trim(),
       'date_of_birth':
@@ -988,7 +962,7 @@ class AppStateProvider extends ChangeNotifier {
       // The server row includes the selected or automatically assigned avatar.
       final created = ChildProfile.fromJson(
         Map<String, dynamic>.from(resp['data'] as Map),
-      ).copyWith(clearLocalPhoto: true);
+      );
       _children.insert(0, created);
       _selectedChildId = created.id;
     } on ApiException {
@@ -1003,16 +977,7 @@ class AppStateProvider extends ChangeNotifier {
   Future<void> updateChildProfile(
     ChildProfile updated, {
     String? avatarId,
-    File? newPhotoFile,
-    Uint8List? newPhotoBytes,
-    String? newPhotoDataUrl,
-    bool removePhoto = false,
   }) async {
-    if (newPhotoFile != null ||
-        newPhotoBytes != null ||
-        newPhotoDataUrl != null) {
-      throw const ApiException(422, 'Choose a predefined avatar.');
-    }
     final payload = {
       'child_name': updated.childName.trim(),
       'date_of_birth': updated.toJson()['date_of_birth'],
@@ -1029,9 +994,7 @@ class AppStateProvider extends ChangeNotifier {
     if (data is! Map) {
       throw const ApiException(502, 'Unexpected child profile response.');
     }
-    final serverChild = ChildProfile.fromJson(
-      Map<String, dynamic>.from(data),
-    ).copyWith(clearLocalPhoto: true);
+    final serverChild = ChildProfile.fromJson(Map<String, dynamic>.from(data));
     final i = _children.indexWhere((c) => c.id == updated.id);
     if (i >= 0) _children[i] = serverChild;
     await _saveChildrenCache();

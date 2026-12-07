@@ -180,35 +180,32 @@ void main() {
       expect(CaregiverRelationships.labelFor('mother'), 'Mother');
     });
 
-    test(
-      'child profile round-trips relationship, phone and local photo path',
-      () {
-        final child = ChildProfile.fromJson({
-          'id': 'c1',
-          'child_name': 'Ayaan',
-          'date_of_birth': '2024-01-01',
-          'gender': 'male',
-          'relationship': 'grandfather',
-          'relationship_other': '',
-          'phone': '+92 300 1234567',
-          'local_photo_path': 'data:image/jpeg;base64,abc123',
-        });
+    test('child profile round-trips relationship and avatar ID', () {
+      final child = ChildProfile.fromJson({
+        'id': 'c1',
+        'child_name': 'Ayaan',
+        'date_of_birth': '2024-01-01',
+        'gender': 'male',
+        'relationship': 'grandfather',
+        'relationship_other': '',
+        'phone': '+92 300 1234567',
+        'avatar_id': 'elephant',
+      });
 
-        expect(child.relationship, 'grandfather');
-        expect(child.phone, '+92 300 1234567');
-        expect(child.localPhotoPath, 'data:image/jpeg;base64,abc123');
+      expect(child.relationship, 'grandfather');
+      expect(child.phone, '+92 300 1234567');
+      expect(child.avatarId, 'elephant');
 
-        final json = child.toJson();
-        expect(json['relationship'], 'grandfather');
-        expect(json['relationship_other'], '');
-        expect(json['local_photo_path'], 'data:image/jpeg;base64,abc123');
-        expect(json.containsKey('avatar_path'), isFalse);
-      },
-    );
+      final json = child.toJson();
+      expect(json['relationship'], 'grandfather');
+      expect(json['relationship_other'], '');
+      expect(json['avatar_id'], 'elephant');
+      expect(json.containsKey('local_photo_path'), isFalse);
+    });
 
-    test('parent profile tolerates a missing local photo and empty values', () {
+    test('parent profile uses default avatar when avatar ID is missing', () {
       final profile = ParentProfile.fromJson({'id': 'p1', 'email': 'a@b.com'});
-      expect(profile.localPhotoPath, isNull);
+      expect(profile.avatarId, 'bear');
       expect(profile.fullName, '');
       expect(profile.relationship, '');
     });
@@ -252,6 +249,10 @@ void main() {
 
       expect(find.byKey(const Key('child-relationship-other')), findsNothing);
 
+      await tester.ensureVisible(
+        find.byKey(const Key('child-relationship-dropdown')),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(const Key('child-relationship-dropdown')));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Other caregiver').last);
@@ -298,12 +299,12 @@ void main() {
         expect(profile.fullName, 'Ayesha Khan');
         expect(profile.phone, '+92 300 1234567');
         expect(profile.relationship, 'mother');
-        expect(profile.localPhotoPath, isNull);
+        expect(profile.avatarId, 'bear');
       },
     );
 
     test(
-      'profile PUT sends optional phone and relationship while keeping photo local-only',
+      'profile PUT saves avatar ID and relationship without phone',
       () async {
         Map<String, dynamic>? sent;
         final mockHttp = MockClient((request) async {
@@ -317,7 +318,7 @@ void main() {
                   'id': 'p1',
                   'email': 'parent@example.com',
                   'full_name': sent!['full_name'],
-                  'phone': sent!['phone'],
+                  'avatar_id': sent!['avatar_id'],
                   'relationship': sent!['relationship'],
                   'relationship_other': sent!['relationship_other'],
                 },
@@ -338,64 +339,57 @@ void main() {
           phone: '+92 300 1234567',
           relationship: 'other_caregiver',
           relationshipOther: 'Nanny',
-          localPhotoPath: 'data:image/jpeg;base64,localphoto',
+          avatarId: 'lion',
         );
 
         expect(sent?['full_name'], 'Ayesha Khan');
-        expect(sent?['phone'], '+92 300 1234567');
+        expect(sent?.containsKey('phone'), isFalse);
         expect(sent?['relationship'], 'other_caregiver');
         expect(sent?['relationship_other'], 'Nanny');
-        expect(sent?.containsKey('avatar_path'), isFalse);
+        expect(sent?.containsKey('local_photo_path'), isFalse);
         expect(provider.parentProfile?.relationshipOther, 'Nanny');
-        expect(
-          provider.parentProfile?.localPhotoPath,
-          'data:image/jpeg;base64,localphoto',
-        );
+        expect(provider.parentProfile?.avatarId, 'lion');
       },
     );
 
-    test(
-      'empty phone is sent as an empty string, not a required value',
-      () async {
-        Map<String, dynamic>? sent;
-        final mockHttp = MockClient((request) async {
-          if (request.url.path == '/api/v1/profile' &&
-              request.method == 'PUT') {
-            sent = jsonDecode(request.body) as Map<String, dynamic>;
-            return http.Response(
-              jsonEncode({
-                'success': true,
-                'data': {
-                  'id': 'p1',
-                  'email': 'parent@example.com',
-                  'full_name': 'Ayesha Khan',
-                  'phone': '',
-                  'relationship': 'guardian',
-                  'relationship_other': '',
-                },
-              }),
-              200,
-            );
-          }
-          return http.Response('{}', 404);
-        });
+    test('profile update does not send phone or reset avatar', () async {
+      Map<String, dynamic>? sent;
+      final mockHttp = MockClient((request) async {
+        if (request.url.path == '/api/v1/profile' && request.method == 'PUT') {
+          sent = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'id': 'p1',
+                'email': 'parent@example.com',
+                'full_name': 'Ayesha Khan',
+                'phone': '',
+                'relationship': 'guardian',
+                'relationship_other': '',
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
 
-        final provider = AppStateProvider(
-          session: _sessionWith(mockHttp),
-          cache: LocalCacheService(inMemoryOnly: true),
-        );
+      final provider = AppStateProvider(
+        session: _sessionWith(mockHttp),
+        cache: LocalCacheService(inMemoryOnly: true),
+      );
 
-        await provider.updateParentProfile(
-          fullName: 'Ayesha Khan',
-          phone: '',
-          relationship: 'guardian',
-        );
+      await provider.updateParentProfile(
+        fullName: 'Ayesha Khan',
+        phone: '',
+        relationship: 'guardian',
+      );
 
-        expect(sent?['phone'], '');
-        expect(sent?.containsKey('avatar_path'), isFalse);
-        expect(provider.parentProfile?.phone, '');
-      },
-    );
+      expect(sent?.containsKey('phone'), isFalse);
+      expect(sent?.containsKey('local_photo_path'), isFalse);
+      expect(sent?.containsKey('avatar_id'), isFalse);
+    });
   });
 
   group('Settings security structure', () {

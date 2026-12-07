@@ -11,7 +11,6 @@ class ParentProfile {
     this.relationship = '',
     this.relationshipOther = '',
     this.avatarId = 'bear',
-    this.localPhotoPath,
   });
 
   final String id;
@@ -21,7 +20,6 @@ class ParentProfile {
   final String relationship;
   final String relationshipOther;
   final String avatarId;
-  final String? localPhotoPath;
 
   String get avatarAssetPath => 'assets/avatars/$avatarId.png';
 
@@ -31,8 +29,6 @@ class ParentProfile {
     String? relationship,
     String? relationshipOther,
     String? avatarId,
-    String? localPhotoPath,
-    bool clearLocalPhoto = false,
   }) {
     return ParentProfile(
       id: id,
@@ -42,9 +38,6 @@ class ParentProfile {
       relationship: relationship ?? this.relationship,
       relationshipOther: relationshipOther ?? this.relationshipOther,
       avatarId: avatarId ?? this.avatarId,
-      localPhotoPath: clearLocalPhoto
-          ? null
-          : (localPhotoPath ?? this.localPhotoPath),
     );
   }
 
@@ -59,8 +52,6 @@ class ParentProfile {
   };
 
   factory ParentProfile.fromJson(Map<String, dynamic> json) {
-    final localRaw = (json['local_photo_path'] as String?)?.trim();
-
     const validAvatars = {
       'bear',
       'deer',
@@ -85,7 +76,6 @@ class ParentProfile {
       relationship: (json['relationship'] ?? '').toString(),
       relationshipOther: (json['relationship_other'] ?? '').toString(),
       avatarId: validAvatars.contains(avatar) ? avatar : 'bear',
-      localPhotoPath: (localRaw == null || localRaw.isEmpty) ? null : localRaw,
     );
   }
 }

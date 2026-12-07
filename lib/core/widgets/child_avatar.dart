@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -8,8 +7,6 @@ class ChildAvatar extends StatelessWidget {
   const ChildAvatar({
     super.key,
     this.avatarId,
-    this.photoUrlOrPath,
-    this.imageBytes,
     this.radius = 28,
     this.defaultIcon = Icons.child_care_rounded,
     this.backgroundColor,
@@ -17,10 +14,6 @@ class ChildAvatar extends StatelessWidget {
   });
 
   final String? avatarId;
-
-  // Temporarily retained for existing screen compatibility.
-  final String? photoUrlOrPath;
-  final Uint8List? imageBytes;
 
   final double radius;
   final IconData defaultIcon;

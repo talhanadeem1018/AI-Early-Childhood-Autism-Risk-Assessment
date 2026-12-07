@@ -8,7 +8,6 @@ class ChildProfile {
     this.relationshipOther = '',
     this.phone = '',
     this.avatarId = 'panda',
-    this.localPhotoPath,
     this.createdAt,
     this.isPendingSync = false,
   });
@@ -21,7 +20,6 @@ class ChildProfile {
   final String relationshipOther;
   final String phone;
   final String avatarId;
-  final String? localPhotoPath;
   final DateTime? createdAt;
   final bool isPendingSync;
 
@@ -50,8 +48,6 @@ class ChildProfile {
     String? relationshipOther,
     String? phone,
     String? avatarId,
-    String? localPhotoPath,
-    bool clearLocalPhoto = false,
     bool? isPendingSync,
   }) {
     return ChildProfile(
@@ -63,9 +59,6 @@ class ChildProfile {
       relationshipOther: relationshipOther ?? this.relationshipOther,
       phone: phone ?? this.phone,
       avatarId: avatarId ?? this.avatarId,
-      localPhotoPath: clearLocalPhoto
-          ? null
-          : (localPhotoPath ?? this.localPhotoPath),
       createdAt: createdAt,
       isPendingSync: isPendingSync ?? this.isPendingSync,
     );
@@ -81,7 +74,6 @@ class ChildProfile {
     'relationship_other': relationshipOther,
     'phone': phone,
     'avatar_id': avatarId,
-    'local_photo_path': localPhotoPath,
     'created_at': createdAt?.toIso8601String(),
     'is_pending_sync': isPendingSync,
   };
@@ -89,7 +81,6 @@ class ChildProfile {
   factory ChildProfile.fromJson(Map<String, dynamic> json) {
     final dobRaw = (json['date_of_birth'] ?? '').toString();
     final parsedDob = DateTime.tryParse(dobRaw) ?? DateTime.now();
-    final localRaw = (json['local_photo_path'] as String?)?.trim();
 
     final avatar = (json['avatar_id'] ?? '').toString();
 
@@ -102,7 +93,6 @@ class ChildProfile {
       relationshipOther: (json['relationship_other'] ?? '').toString(),
       phone: (json['phone'] ?? '').toString(),
       avatarId: validAvatars.contains(avatar) ? avatar : 'panda',
-      localPhotoPath: (localRaw == null || localRaw.isEmpty) ? null : localRaw,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,

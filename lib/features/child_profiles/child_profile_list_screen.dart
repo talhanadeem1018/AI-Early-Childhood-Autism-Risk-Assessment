@@ -150,7 +150,7 @@ class _ChildCard extends StatelessWidget {
             children: [
               ChildAvatar(
                 radius: 28,
-                photoUrlOrPath: child.localPhotoPath,
+                avatarId: child.avatarId,
                 backgroundColor: AppTheme.primaryTeal.withValues(alpha: 0.14),
               ),
               const SizedBox(width: 14),
