@@ -32,9 +32,7 @@ class SettingsScreen extends StatefulWidget {
 /// opens the registration screen for a new child.
 class _ChildSwitchSelection {
   const _ChildSwitchSelection(this.child) : isAddAnother = false;
-  const _ChildSwitchSelection.addAnother()
-      : child = null,
-        isAddAnother = true;
+  const _ChildSwitchSelection.addAnother() : child = null, isAddAnother = true;
 
   final ChildProfile? child;
   final bool isAddAnother;
@@ -45,7 +43,7 @@ enum SettingsSectionKey { profile, language, theme }
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _pinEnabled = false;
-  SettingsSectionKey? _generalOpen;
+  final ValueNotifier<SettingsSectionKey?> _generalOpen = ValueNotifier(null);
   bool _restoreBusy = false;
   String? _restoreError;
 
@@ -284,193 +282,197 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (ctx, setDialogState) {
           _dialogSetState = () => setDialogState(() {});
           return AlertDialog(
-          title: Text(
-            NurtureLanguage.t('Change Password', 'پاس ورڈ تبدیل کریں'),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: currentController,
-                  obscureText: _obscureCurrent,
-                  decoration: InputDecoration(
-                    labelText: NurtureLanguage.t(
-                      'Current Password',
-                      'موجودہ پاس ورڈ',
-                    ),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureCurrent
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+            title: Text(
+              NurtureLanguage.t('Change Password', 'پاس ورڈ تبدیل کریں'),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: currentController,
+                    obscureText: _obscureCurrent,
+                    decoration: InputDecoration(
+                      labelText: NurtureLanguage.t(
+                        'Current Password',
+                        'موجودہ پاس ورڈ',
                       ),
-                      onPressed: () =>
-                          setDialogState(() => _obscureCurrent = !_obscureCurrent),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: newController,
-                  obscureText: _obscureNew,
-                  decoration: InputDecoration(
-                    labelText: NurtureLanguage.t(
-                      'New Password (min 8 chars)',
-                      'نیا پاس ورڈ (کم از کم 8 حروف)',
-                    ),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureNew
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: () =>
-                          setDialogState(() => _obscureNew = !_obscureNew),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: confirmController,
-                  obscureText: _obscureConfirm,
-                  decoration: InputDecoration(
-                    labelText: NurtureLanguage.t(
-                      'Confirm New Password',
-                      'نئے پاس ورڈ کی تصدیق کریں',
-                    ),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirm
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      onPressed: () => setDialogState(
-                        () => _obscureConfirm = !_obscureConfirm,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureCurrent
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                        onPressed: () => setDialogState(
+                          () => _obscureCurrent = !_obscureCurrent,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (error != null) ...[
                   const SizedBox(height: 10),
-                  Text(
-                    error!,
-                    style: const TextStyle(
-                      color: AppTheme.highColor,
-                      fontSize: 12,
+                  TextField(
+                    controller: newController,
+                    obscureText: _obscureNew,
+                    decoration: InputDecoration(
+                      labelText: NurtureLanguage.t(
+                        'New Password (min 8 chars)',
+                        'نیا پاس ورڈ (کم از کم 8 حروف)',
+                      ),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureNew
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                        onPressed: () =>
+                            setDialogState(() => _obscureNew = !_obscureNew),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: confirmController,
+                    obscureText: _obscureConfirm,
+                    decoration: InputDecoration(
+                      labelText: NurtureLanguage.t(
+                        'Confirm New Password',
+                        'نئے پاس ورڈ کی تصدیق کریں',
+                      ),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureConfirm
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                        onPressed: () => setDialogState(
+                          () => _obscureConfirm = !_obscureConfirm,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      error!,
+                      style: const TextStyle(
+                        color: AppTheme.highColor,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: submitting
+                          ? null
+                          : () {
+                              Navigator.pop(ctx, false);
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      ForgotPasswordScreen(session: _session),
+                                ),
+                              );
+                            },
+                      child: Text(
+                        NurtureLanguage.t(
+                          'Reset via email link instead',
+                          'ای میل لنک کے ذریعے ری سیٹ کریں',
+                        ),
+                      ),
                     ),
                   ),
                 ],
-                const SizedBox(height: 8),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    onPressed: submitting
-                        ? null
-                        : () {
-                            Navigator.pop(ctx, false);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ForgotPasswordScreen(session: _session),
-                              ),
-                            );
-                          },
-                    child: Text(
-                      NurtureLanguage.t(
-                        'Reset via email link instead',
-                        'ای میل لنک کے ذریعے ری سیٹ کریں',
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: submitting ? null : () => Navigator.pop(ctx, false),
-              child: Text(NurtureLanguage.cancel),
-            ),
-            FilledButton(
-              onPressed: submitting ||
-                      currentController.text.isEmpty ||
-                      newController.text.length < 8 ||
-                      newController.text != confirmController.text ||
-                      newController.text == currentController.text
-                  ? null
-                  : () async {
-                      final currentPw = currentController.text;
-                      final newPw = newController.text;
-                      final confirmPw = confirmController.text;
-                      if (currentPw.isEmpty) {
-                        setDialogState(
-                          () => error = NurtureLanguage.t(
-                            'Please enter your current password.',
-                            'براہ کرم اپنا موجودہ پاس ورڈ درج کریں۔',
-                          ),
-                        );
-                        return;
-                      }
-                      if (newPw.length < 8) {
-                        setDialogState(
-                          () => error = NurtureLanguage.t(
-                            'New password must be at least 8 characters.',
-                            'نیا پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔',
-                          ),
-                        );
-                        return;
-                      }
-                      if (newPw != confirmPw) {
-                        setDialogState(
-                          () => error = NurtureLanguage.t(
-                            'New passwords do not match.',
-                            'نئے پاس ورڈ میل نہیں کھاتے۔',
-                          ),
-                        );
-                        return;
-                      }
-                      if (newPw == currentPw) {
-                        setDialogState(
-                          () => error = NurtureLanguage.t(
-                            'New password must differ from current password.',
-                            'نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے۔',
-                          ),
-                        );
-                        return;
-                      }
-                      setDialogState(() {
-                        submitting = true;
-                        error = null;
-                      });
-                      try {
-                        await _session.changePassword(
-                          currentPassword: currentPw,
-                          newPassword: newPw,
-                        );
-                        if (!ctx.mounted) return;
-                        Navigator.pop(ctx, true);
-                      } catch (err) {
-                        if (!ctx.mounted) return;
+            actions: [
+              TextButton(
+                onPressed: submitting ? null : () => Navigator.pop(ctx, false),
+                child: Text(NurtureLanguage.cancel),
+              ),
+              FilledButton(
+                onPressed:
+                    submitting ||
+                        currentController.text.isEmpty ||
+                        newController.text.length < 8 ||
+                        newController.text != confirmController.text ||
+                        newController.text == currentController.text
+                    ? null
+                    : () async {
+                        final currentPw = currentController.text;
+                        final newPw = newController.text;
+                        final confirmPw = confirmController.text;
+                        if (currentPw.isEmpty) {
+                          setDialogState(
+                            () => error = NurtureLanguage.t(
+                              'Please enter your current password.',
+                              'براہ کرم اپنا موجودہ پاس ورڈ درج کریں۔',
+                            ),
+                          );
+                          return;
+                        }
+                        if (newPw.length < 8) {
+                          setDialogState(
+                            () => error = NurtureLanguage.t(
+                              'New password must be at least 8 characters.',
+                              'نیا پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔',
+                            ),
+                          );
+                          return;
+                        }
+                        if (newPw != confirmPw) {
+                          setDialogState(
+                            () => error = NurtureLanguage.t(
+                              'New passwords do not match.',
+                              'نئے پاس ورڈ میل نہیں کھاتے۔',
+                            ),
+                          );
+                          return;
+                        }
+                        if (newPw == currentPw) {
+                          setDialogState(
+                            () => error = NurtureLanguage.t(
+                              'New password must differ from current password.',
+                              'نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے۔',
+                            ),
+                          );
+                          return;
+                        }
                         setDialogState(() {
-                          submitting = false;
-                          error = SessionService.mapAuthException(err).message;
+                          submitting = true;
+                          error = null;
                         });
-                      }
-                    },
-              child: submitting
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(NurtureLanguage.save),
-            ),
-          ],
+                        try {
+                          await _session.changePassword(
+                            currentPassword: currentPw,
+                            newPassword: newPw,
+                          );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx, true);
+                        } catch (err) {
+                          if (!ctx.mounted) return;
+                          setDialogState(() {
+                            submitting = false;
+                            error = SessionService.mapAuthException(
+                              err,
+                            ).message;
+                          });
+                        }
+                      },
+                child: submitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(NurtureLanguage.save),
+              ),
+            ],
           );
         },
       ),
@@ -548,7 +550,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 10),
                 Text(
                   error!,
-                  style: const TextStyle(color: AppTheme.highColor, fontSize: 12),
+                  style: const TextStyle(
+                    color: AppTheme.highColor,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ],
@@ -591,7 +596,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         if (!ctx.mounted) return;
                         setDialogState(() {
                           submitting = false;
-                          error = (err.statusCode == 404 ||
+                          error =
+                              (err.statusCode == 404 ||
                                   err.statusCode == 405 ||
                                   err.statusCode == 501)
                               ? NurtureLanguage.t(
@@ -711,7 +717,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               ListTile(
                 key: const Key('settings-switch-child'),
-                contentPadding: const EdgeInsetsDirectional.only(start: 0, end: 0),
+                contentPadding: const EdgeInsetsDirectional.only(
+                  start: 0,
+                  end: 0,
+                ),
                 title: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
@@ -753,7 +762,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final addChild = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(NurtureLanguage.t('No Children Yet', 'ابھی کوئی بچہ نہیں')),
+          title: Text(
+            NurtureLanguage.t('No Children Yet', 'ابھی کوئی بچہ نہیں'),
+          ),
           content: Text(
             NurtureLanguage.t(
               'Add your first child profile to start monitoring.',
@@ -791,9 +802,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) => Dialog(
         insetPadding: const EdgeInsets.all(20),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
@@ -1025,14 +1034,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Card(
       child: ExpansionPanelList(
         expansionCallback: (int index, bool isOpen) {
-          setState(
-            () => _generalOpen = isOpen ? null : _sectionForKey(index),
-          );
+          _generalOpen.value = isOpen ? _sectionForKey(index) : null;
         },
         dividerColor: Colors.transparent,
         elevation: 0,
         children: [
           ExpansionPanel(
+            canTapOnHeader: true,
             headerBuilder: (context, isOpen) => ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               leading: const Icon(Icons.account_circle_outlined),
@@ -1074,9 +1082,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-            isExpanded: _generalOpen == SettingsSectionKey.profile,
+            isExpanded: _generalOpen.value == SettingsSectionKey.profile,
           ),
           ExpansionPanel(
+            canTapOnHeader: true,
             headerBuilder: (context, isOpen) => ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               leading: const Icon(Icons.language_rounded),
@@ -1088,9 +1097,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _languageTile('اردو', 'ur'),
               ],
             ),
-            isExpanded: _generalOpen == SettingsSectionKey.language,
+            isExpanded: _generalOpen.value == SettingsSectionKey.language,
           ),
           ExpansionPanel(
+            canTapOnHeader: true,
             headerBuilder: (context, isOpen) => ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               leading: const Icon(Icons.palette_outlined),
@@ -1110,7 +1120,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-            isExpanded: _generalOpen == SettingsSectionKey.theme,
+            isExpanded: _generalOpen.value == SettingsSectionKey.theme,
           ),
         ],
       ),
@@ -1118,10 +1128,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   SettingsSectionKey _sectionForKey(int index) => switch (index) {
-        0 => SettingsSectionKey.profile,
-        1 => SettingsSectionKey.language,
-        _ => SettingsSectionKey.theme,
-      };
+    0 => SettingsSectionKey.profile,
+    1 => SettingsSectionKey.language,
+    _ => SettingsSectionKey.theme,
+  };
 
   Widget _generalListTile({
     required String title,
@@ -1237,9 +1247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.support_agent),
-            title: Text(
-              NurtureLanguage.t('Support Resources', 'مدد کے وسائل'),
-            ),
+            title: Text(NurtureLanguage.t('Support Resources', 'مدد کے وسائل')),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => InfoScreen.supportResources()),
             ),
@@ -1336,6 +1344,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           animation: Listenable.merge([
             _provider,
             NurtureLanguage.localeNotifier,
+            _generalOpen,
           ]),
           builder: (context, _) {
             return Center(
@@ -1363,5 +1372,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    _generalOpen.dispose();
+    super.dispose();
   }
 }
