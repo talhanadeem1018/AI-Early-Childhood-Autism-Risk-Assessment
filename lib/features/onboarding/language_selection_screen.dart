@@ -130,7 +130,9 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
             color: isSelected ? AppTheme.primaryTeal : Colors.grey.shade300,
             width: isSelected ? 2.5 : 1,
           ),
-          color: isSelected ? AppTheme.primaryTeal.withOpacity(0.08) : Colors.transparent,
+          color: isSelected
+              ? AppTheme.primaryTeal.withValues(alpha: 0.08)
+              : Colors.transparent,
         ),
         child: Row(
           children: [

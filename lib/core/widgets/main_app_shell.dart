@@ -154,7 +154,7 @@ class _MainAppShellState extends State<MainAppShell> {
               selectedIndex: _currentIndex,
               onDestinationSelected: _onTabSelected,
               backgroundColor: Colors.white,
-              indicatorColor: AppTheme.primaryTeal.withOpacity(0.15),
+              indicatorColor: AppTheme.primaryTeal.withValues(alpha: 0.15),
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.home_outlined),

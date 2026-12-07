@@ -545,7 +545,7 @@ class AppStateProvider extends ChangeNotifier {
     final body = <String, dynamic>{
       if (fullName != null) 'full_name': fullName.trim(),
       if (phone != null) 'phone': phone.trim(),
-      if (relationship != null) 'relationship': relationship,
+      'relationship': ?relationship,
       if (relationshipOther != null)
         'relationship_other': relationshipOther.trim(),
     };
@@ -1187,9 +1187,9 @@ class AppStateProvider extends ChangeNotifier {
     final body = <String, dynamic>{
       if (draftId == null) 'child_id': childId,
       'answers': answers,
-      if (confirmedAnswers != null) 'confirmed_answers': confirmedAnswers,
+      'confirmed_answers': ?confirmedAnswers,
       'clarifications': clarifications,
-      if (currentQuestionId != null) 'current_question_id': currentQuestionId,
+      'current_question_id': ?currentQuestionId,
     };
 
     final resp = draftId == null
@@ -1369,8 +1369,8 @@ class AppStateProvider extends ChangeNotifier {
         'child_id': child.id,
         'answers': answers,
         'clarifications': clarifications,
-        if (confirmedAnswers != null) 'confirmed_answers': confirmedAnswers,
-        if (draftId != null) 'draft_id': draftId,
+        'confirmed_answers': ?confirmedAnswers,
+        'draft_id': ?draftId,
       },
     );
     final record = AssessmentRecord.fromJson(

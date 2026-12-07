@@ -81,8 +81,9 @@ http.Response _json(Object body, [int status = 200]) => http.Response(
     );
 
 void main() {
-  setUp(() async {
-    await NurtureLanguage.setLanguage('en');
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    NurtureLanguage.current = 'en';
   });
 
   group('DisplayNameFormatter', () {
@@ -356,15 +357,18 @@ void main() {
         });
 
         final session = _sessionWith(mockHttp);
-        await session.login(
-          email: 'talhanadeem1018@gmail.com',
-          password: 'password123',
-        );
         final provider = AppStateProvider(
           session: session,
           cache: LocalCacheService(inMemoryOnly: true),
         );
-        await provider.initialize();
+        addTearDown(provider.dispose);
+        await tester.runAsync(() async {
+          await session.login(
+            email: 'talhanadeem1018@gmail.com',
+            password: 'password123',
+          );
+          await provider.initialize();
+        });
 
         await tester.pumpWidget(
           MaterialApp(

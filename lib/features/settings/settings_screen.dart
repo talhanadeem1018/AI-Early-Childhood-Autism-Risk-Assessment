@@ -267,20 +267,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmController = TextEditingController();
     String? error;
     bool submitting = false;
-    bool _obscureCurrent = true;
-    bool _obscureNew = true;
-    bool _obscureConfirm = true;
+    bool obscureCurrent = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
 
-    void Function()? _dialogSetState;
-    currentController.addListener(() => _dialogSetState?.call());
-    newController.addListener(() => _dialogSetState?.call());
-    confirmController.addListener(() => _dialogSetState?.call());
+    void Function()? refreshDialog;
+    currentController.addListener(() => refreshDialog?.call());
+    newController.addListener(() => refreshDialog?.call());
+    confirmController.addListener(() => refreshDialog?.call());
 
     final changed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          _dialogSetState = () => setDialogState(() {});
+          refreshDialog = () => setDialogState(() {});
           return AlertDialog(
             title: Text(
               NurtureLanguage.t('Change Password', 'پاس ورڈ تبدیل کریں'),
@@ -292,7 +292,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   TextField(
                     controller: currentController,
-                    obscureText: _obscureCurrent,
+                    obscureText: obscureCurrent,
                     decoration: InputDecoration(
                       labelText: NurtureLanguage.t(
                         'Current Password',
@@ -300,12 +300,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureCurrent
+                          obscureCurrent
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
                         ),
                         onPressed: () => setDialogState(
-                          () => _obscureCurrent = !_obscureCurrent,
+                          () => obscureCurrent = !obscureCurrent,
                         ),
                       ),
                     ),
@@ -313,7 +313,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: newController,
-                    obscureText: _obscureNew,
+                    obscureText: obscureNew,
                     decoration: InputDecoration(
                       labelText: NurtureLanguage.t(
                         'New Password (min 8 chars)',
@@ -321,19 +321,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureNew
+                          obscureNew
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
                         ),
                         onPressed: () =>
-                            setDialogState(() => _obscureNew = !_obscureNew),
+                            setDialogState(() => obscureNew = !obscureNew),
                       ),
                     ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: confirmController,
-                    obscureText: _obscureConfirm,
+                    obscureText: obscureConfirm,
                     decoration: InputDecoration(
                       labelText: NurtureLanguage.t(
                         'Confirm New Password',
@@ -341,12 +341,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureConfirm
+                          obscureConfirm
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
                         ),
                         onPressed: () => setDialogState(
-                          () => _obscureConfirm = !_obscureConfirm,
+                          () => obscureConfirm = !obscureConfirm,
                         ),
                       ),
                     ),

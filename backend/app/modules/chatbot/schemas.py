@@ -3,7 +3,7 @@
 from typing import Any, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ChatMessageCreate(BaseModel):
@@ -19,6 +19,8 @@ class ChatMessageCreate(BaseModel):
 
 
 class ChatMessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     conversation_id: UUID
     role: str
@@ -30,9 +32,6 @@ class ChatMessageResponse(BaseModel):
     request_id: Optional[UUID] = None
     status: str
     created_at: str
-
-    class Config:
-        from_attributes = True
 
 
 class ChatConversationBase(BaseModel):
