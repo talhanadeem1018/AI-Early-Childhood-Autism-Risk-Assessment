@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/services/session_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -27,6 +28,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _error;
   String? _infoMessage;
 
+  bool get _canRegister =>
+      Validators.parentName(_nameController.text) == null &&
+      Validators.email(_emailController.text) == null &&
+      Validators.registrationPassword(_passwordController.text) == null &&
+      _confirmController.text == _passwordController.text;
+
+  void _onFieldChanged(String _) {
+    setState(() => _error = null);
+  }
+
+  Widget _passwordRule(String label, bool met) {
+    final color = met
+        ? Colors.green
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(
+            met ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 18,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label, style: TextStyle(color: color, fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -43,7 +76,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
-    if (_submitting || !_formKey.currentState!.validate()) return;
+    if (_submitting || !_canRegister || !_formKey.currentState!.validate()) {
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -74,7 +109,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             lower.contains('already exists') ||
             lower.contains('user_already_exists') ||
             lower.contains('email_exists')) {
-          _error = 'This email is already registered. Please choose another one.';
+          _error =
+              'This email is already registered. Please choose another one.';
         } else {
           _error = raw;
         }
@@ -87,9 +123,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create Parent Account'),
-      ),
+      appBar: AppBar(title: const Text('Create Parent Account')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -111,10 +145,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           children: [
                             TextFormField(
                               controller: _nameController,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: _onFieldChanged,
+                              enabled: !_submitting,
                               textInputAction: TextInputAction.next,
-                              validator: (v) => (v == null || v.trim().length < 2)
-                                  ? 'Enter your full name.'
-                                  : null,
+                              validator: Validators.parentName,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[\p{L}\p{M} ]', unicode: true),
+                                ),
+                              ],
                               decoration: const InputDecoration(
                                 labelText: 'Parent / Caregiver Name',
                                 prefixIcon: Icon(Icons.person_outline_rounded),
@@ -123,6 +164,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             const SizedBox(height: 14),
                             TextFormField(
                               controller: _emailController,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: _onFieldChanged,
+                              enabled: !_submitting,
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               validator: Validators.email,
@@ -135,12 +180,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             const SizedBox(height: 14),
                             TextFormField(
                               controller: _passwordController,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: _onFieldChanged,
+                              enabled: !_submitting,
                               obscureText: _obscure,
                               textInputAction: TextInputAction.next,
-                              validator: Validators.password,
+                              validator: Validators.registrationPassword,
                               decoration: InputDecoration(
                                 labelText: 'Password (min 8 characters)',
-                                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _obscure
@@ -152,11 +203,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 10),
+                            const Text('Password requirements'),
+                            _passwordRule(
+                              'At least 8 characters',
+                              Validators.hasMinLength(_passwordController.text),
+                            ),
+                            _passwordRule(
+                              'One uppercase letter',
+                              Validators.hasUppercase(_passwordController.text),
+                            ),
+                            _passwordRule(
+                              'One lowercase letter',
+                              Validators.hasLowercase(_passwordController.text),
+                            ),
+                            _passwordRule(
+                              'One number',
+                              Validators.hasNumber(_passwordController.text),
+                            ),
+                            _passwordRule(
+                              'One special character',
+                              Validators.hasSpecialCharacter(
+                                _passwordController.text,
+                              ),
+                            ),
                             const SizedBox(height: 14),
                             TextFormField(
                               controller: _confirmController,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: _onFieldChanged,
+                              enabled: !_submitting,
                               obscureText: _obscure,
                               validator: (v) {
+                                if (v == null || v.isEmpty) {
+                                  return 'Please confirm your password.';
+                                }
                                 if (v != _passwordController.text) {
                                   return 'Passwords do not match.';
                                 }
@@ -172,7 +254,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.highColor.withValues(alpha: 0.08),
+                                  color: AppTheme.highColor.withValues(
+                                    alpha: 0.08,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -207,7 +291,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               builder: (context, _) {
                                 final cooldown = _session.emailCooldownSeconds;
                                 return FilledButton(
-                                  onPressed: (_submitting || cooldown > 0)
+                                  onPressed:
+                                      (_submitting ||
+                                          cooldown > 0 ||
+                                          !_canRegister)
                                       ? null
                                       : _submit,
                                   child: _submitting

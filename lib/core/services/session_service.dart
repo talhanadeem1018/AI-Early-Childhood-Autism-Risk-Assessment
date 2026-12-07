@@ -604,39 +604,70 @@ class SessionService extends ChangeNotifier {
     }
   }
 
-  /// Changes the password for the currently signed-in parent after verifying
-  /// [currentPassword] against the auth backend and updating via Supabase Auth.
+  /// Re-authenticates the current parent without triggering the login UI.
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
     final currentUser = _user;
-    if (currentUser == null || currentUser.email.trim().isEmpty) {
-      throw const ApiException(401, 'Please sign in again before changing your password.');
-    }
-
-    // 1. Verify current password against FastAPI /auth/login.
-    await login(email: currentUser.email, password: currentPassword);
-
-    // 2. Establish a Supabase session and update the password.
-    await initializeSupabase();
-    if (!_supabaseReady) {
+    if (currentUser == null ||
+        currentUser.email.trim().isEmpty ||
+        !isAuthenticated) {
       throw const ApiException(
-        503,
-        'Direct password change requires Supabase connectivity. Try sending a password reset link to your email.',
+        401,
+        'Please sign in again before changing your password.',
       );
     }
-
+    if (currentPassword.isEmpty) {
+      throw const ApiException(400, 'Please enter your current password.');
+    }
+    if (currentPassword == newPassword) {
+      throw const ApiException(
+        400,
+        'New password must differ from current password.',
+      );
+    }
+    if (newPassword.length < 8) {
+      throw const ApiException(
+        400,
+        'New password must be at least 8 characters.',
+      );
+    }
+    await initializeSupabase();
+    if (!_supabaseReady) {
+      throw const ApiException(503, 'Unable to connect. Please try again.');
+    }
+    final auth = Supabase.instance.client.auth;
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
+      final response = await auth.signInWithPassword(
         email: currentUser.email,
         password: currentPassword,
       );
-      await Supabase.instance.client.auth.updateUser(
-        UserAttributes(password: newPassword),
+      final session = response.session;
+      if (session == null ||
+          response.user?.id != currentUser.id ||
+          _user?.id != currentUser.id ||
+          !isAuthenticated ||
+          auth.currentUser?.id != currentUser.id) {
+        throw const ApiException(401, 'Unable to verify your current account.');
+      }
+      await _persistToken(
+        session.accessToken,
+        currentUser.id,
+        currentUser.email,
+        refreshToken: session.refreshToken,
       );
-      // Re-authenticate with the new password so stored FastAPI tokens stay valid.
-      await login(email: currentUser.email, password: newPassword);
+      if (_user?.id != currentUser.id ||
+          !isAuthenticated ||
+          auth.currentUser?.id != currentUser.id) {
+        throw const ApiException(
+          401,
+          'Your session changed. Please sign in again.',
+        );
+      }
+      await auth.updateUser(UserAttributes(password: newPassword));
+    } on ApiException {
+      rethrow;
     } catch (err) {
       throw mapAuthException(err);
     }

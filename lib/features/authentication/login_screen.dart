@@ -10,7 +10,6 @@ import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.session});
-
   final SessionService? session;
 
   @override
@@ -21,17 +20,35 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-
   late final SessionService _session;
   bool _submitting = false;
   bool _obscure = true;
   String? _error;
 
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return NurtureLanguage.t(
+        'Please enter your password.',
+        'براہ کرم اپنا پاس ورڈ درج کریں۔',
+      );
+    }
+    return null;
+  }
+
+  bool get _canLogin =>
+      Validators.email(_emailController.text) == null &&
+      _validatePassword(_passwordController.text) == null;
+
+  void _onFieldChanged(String _) {
+    setState(() => _error = null);
+  }
+
   @override
   void initState() {
     super.initState();
     _session = widget.session ?? SessionService.instance;
-    if (_session.sessionMessage != null && _session.sessionMessage!.isNotEmpty) {
+    if (_session.sessionMessage != null &&
+        _session.sessionMessage!.isNotEmpty) {
       _error = _session.sessionMessage;
       _session.clearSessionMessage();
     }
@@ -45,19 +62,18 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (_submitting || !_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate() || !_canLogin) {
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
     });
-
     try {
       await _session.login(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
-      // Drop data cached for the previous session (possibly another account)
-      // before the provider re-reads this account's records from the backend.
       await _session.clearDataCache();
     } catch (err) {
       if (!mounted) return;
@@ -83,9 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(
-                      child: AnimatedMedicalLogo(size: 86),
-                    ),
+                    const Center(child: AnimatedMedicalLogo(size: 86)),
                     const SizedBox(height: 16),
                     Text(
                       NurtureLanguage.t(
@@ -114,6 +128,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextFormField(
                               key: const Key('login-email'),
                               controller: _emailController,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: _onFieldChanged,
+                              enabled: !_submitting,
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               validator: Validators.email,
@@ -126,13 +144,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextFormField(
                               key: const Key('login-password'),
                               controller: _passwordController,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: _onFieldChanged,
+                              enabled: !_submitting,
                               obscureText: _obscure,
                               textInputAction: TextInputAction.done,
                               onFieldSubmitted: (_) => _submit(),
-                              validator: Validators.password,
+                              validator: _validatePassword,
                               decoration: InputDecoration(
                                 labelText: 'Password',
-                                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _obscure
@@ -148,29 +172,48 @@ class _LoginScreenState extends State<LoginScreen> {
                               alignment: Alignment.centerRight,
                               child: TextButton(
                                 key: const Key('forgot-password-link'),
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ForgotPasswordScreen(
-                                      session: _session,
-                                    ),
-                                  ),
-                                ),
+                                onPressed: _submitting
+                                    ? null
+                                    : () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => ForgotPasswordScreen(
+                                            session: _session,
+                                          ),
+                                        ),
+                                      ),
                                 child: const Text('Forgot Password?'),
                               ),
                             ),
                             if (_error != null) ...[
-                              Container(
-                                padding: const EdgeInsets.all(11),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.highColor.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  _error!,
-                                  style: const TextStyle(
-                                    color: AppTheme.highColor,
-                                    fontSize: 13,
+                              Semantics(
+                                liveRegion: true,
+                                child: Container(
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.highColor.withValues(
+                                      alpha: 0.08,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.error_outline,
+                                        color: AppTheme.highColor,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          _error!,
+                                          style: const TextStyle(
+                                            color: AppTheme.highColor,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -178,7 +221,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                             FilledButton(
                               key: const Key('login-submit'),
-                              onPressed: _submitting ? null : _submit,
+                              onPressed: _submitting || !_canLogin
+                                  ? null
+                                  : _submit,
                               child: _submitting
                                   ? const SizedBox(
                                       height: 20,
@@ -201,12 +246,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Text('New parent? '),
                         TextButton(
                           key: const Key('register-link'),
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => RegisterScreen(session: _session),
-                            ),
-                          ),
+                          onPressed: _submitting
+                              ? null
+                              : () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        RegisterScreen(session: _session),
+                                  ),
+                                ),
                           child: const Text('Create an Account'),
                         ),
                       ],

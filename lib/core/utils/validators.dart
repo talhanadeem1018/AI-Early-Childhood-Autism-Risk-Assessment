@@ -3,6 +3,58 @@ import 'age_utils.dart';
 
 class Validators {
   Validators._();
+  static String? parentName(String? value) {
+    final name = (value ?? '').trim();
+
+    if (name.isEmpty) {
+      return 'Please enter your full name.';
+    }
+
+    if (name.length < 2) {
+      return 'Name must be at least 2 characters.';
+    }
+
+    if (name.length > 100) {
+      return 'Name cannot exceed 100 characters.';
+    }
+
+    if (!RegExp(r'^[\p{L}\p{M} ]+$', unicode: true).hasMatch(name)) {
+      return 'Name must contain only letters and spaces.';
+    }
+
+    return null;
+  }
+
+  static bool hasMinLength(String password) => password.length >= 8;
+
+  static bool hasUppercase(String password) =>
+      RegExp(r'[A-Z]').hasMatch(password);
+
+  static bool hasLowercase(String password) =>
+      RegExp(r'[a-z]').hasMatch(password);
+
+  static bool hasNumber(String password) => RegExp(r'[0-9]').hasMatch(password);
+
+  static bool hasSpecialCharacter(String password) =>
+      RegExp(r'[!@#$%^&*(),.?":{}|<>_+=;~`/\[\]\\-]').hasMatch(password);
+
+  static String? registrationPassword(String? value) {
+    final password = value ?? '';
+
+    if (password.isEmpty) {
+      return 'Please enter a password.';
+    }
+
+    if (!hasMinLength(password) ||
+        !hasUppercase(password) ||
+        !hasLowercase(password) ||
+        !hasNumber(password) ||
+        !hasSpecialCharacter(password)) {
+      return 'Please meet all password requirements.';
+    }
+
+    return null;
+  }
 
   static String? email(String? value) {
     final trimmed = (value ?? '').trim();
@@ -47,7 +99,9 @@ class Validators {
     final parsed = int.tryParse(raw);
     if (parsed == null) return 'Enter a whole number of minutes.';
     if (parsed < 0) return 'Duration cannot be negative.';
-    if (parsed > 1440) return 'Daily duration cannot exceed 1440 minutes (24 hours).';
+    if (parsed > 1440) {
+      return 'Daily duration cannot exceed 1440 minutes (24 hours).';
+    }
     return null;
   }
 
