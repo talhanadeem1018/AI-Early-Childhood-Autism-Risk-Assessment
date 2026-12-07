@@ -1,7 +1,31 @@
 import re
 from datetime import date
+from random import choice
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+# Supported predefined avatars.
+AvatarId = Literal[
+    "bear",
+    "deer",
+    "elephant",
+    "fox",
+    "giraffe",
+    "koala",
+    "lion",
+    "monkey",
+    "owl",
+    "panda",
+    "penguin",
+]
+
+AVATAR_IDS = get_args(AvatarId)
+
+
+def random_avatar() -> AvatarId:
+    return choice(AVATAR_IDS)
 
 
 # Caregiver relationship is profile information, not an authorization role.
@@ -54,6 +78,16 @@ class ChildCreateRequest(BaseModel):
     relationship_other: str | None = Field(default=None, max_length=60)
     phone: str | None = Field(default=None, max_length=32)
 
+    # Automatically assign an avatar when none is selected.
+    avatar_id: AvatarId = Field(default_factory=random_avatar)
+
+    @field_validator("avatar_id", mode="before")
+    @classmethod
+    def assign_avatar(cls, value):
+        if value is None:
+            return random_avatar()
+        return value
+
     @field_validator("relationship")
     @classmethod
     def validate_relationship(cls, value: str | None) -> str | None:
@@ -82,6 +116,16 @@ class ChildUpdateRequest(BaseModel):
     relationship: str | None = Field(default=None, max_length=40)
     relationship_other: str | None = Field(default=None, max_length=60)
     phone: str | None = Field(default=None, max_length=32)
+
+    # Only update the avatar when explicitly provided.
+    avatar_id: AvatarId | None = None
+
+    @field_validator("avatar_id")
+    @classmethod
+    def validate_avatar_id(cls, value: AvatarId | None) -> AvatarId:
+        if value is None:
+            raise ValueError("Avatar ID cannot be null.")
+        return value
 
     @field_validator("relationship")
     @classmethod

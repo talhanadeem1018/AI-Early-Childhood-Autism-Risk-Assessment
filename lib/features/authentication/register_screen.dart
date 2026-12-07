@@ -203,30 +203,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            const Text('Password requirements'),
-                            _passwordRule(
-                              'At least 8 characters',
-                              Validators.hasMinLength(_passwordController.text),
-                            ),
-                            _passwordRule(
-                              'One uppercase letter',
-                              Validators.hasUppercase(_passwordController.text),
-                            ),
-                            _passwordRule(
-                              'One lowercase letter',
-                              Validators.hasLowercase(_passwordController.text),
-                            ),
-                            _passwordRule(
-                              'One number',
-                              Validators.hasNumber(_passwordController.text),
-                            ),
-                            _passwordRule(
-                              'One special character',
-                              Validators.hasSpecialCharacter(
-                                _passwordController.text,
+                            if (_passwordController.text.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              const Text('Password requirements'),
+                              _passwordRule(
+                                'At least 8 characters',
+                                Validators.hasMinLength(
+                                  _passwordController.text,
+                                ),
                               ),
-                            ),
+                              _passwordRule(
+                                'One uppercase letter',
+                                Validators.hasUppercase(
+                                  _passwordController.text,
+                                ),
+                              ),
+                              _passwordRule(
+                                'One lowercase letter',
+                                Validators.hasLowercase(
+                                  _passwordController.text,
+                                ),
+                              ),
+                              _passwordRule(
+                                'One number',
+                                Validators.hasNumber(_passwordController.text),
+                              ),
+                              _passwordRule(
+                                'One special character',
+                                Validators.hasSpecialCharacter(
+                                  _passwordController.text,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 14),
                             TextFormField(
                               controller: _confirmController,

@@ -1,9 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/relationships.dart';
 import '../../core/localization/app_strings.dart';
@@ -16,11 +11,7 @@ import '../../models/child_profile.dart';
 import '../../providers/app_state_provider.dart';
 
 class EditChildProfileScreen extends StatefulWidget {
-  const EditChildProfileScreen({
-    super.key,
-    required this.child,
-    this.state,
-  });
+  const EditChildProfileScreen({super.key, required this.child, this.state});
 
   final ChildProfile child;
   final AppStateProvider? state;
@@ -37,10 +28,7 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
   late DateTime _dob;
   late String _gender;
   late String _relationship;
-  File? _newPhoto;
-  Uint8List? _newPhotoBytes;
-  String? _newPhotoDataUrl;
-  bool _removePhoto = false;
+  late String _avatarId;
   bool _saving = false;
   String? _error;
   Map<String, dynamic>? _serverAge;
@@ -51,8 +39,10 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.child.childName);
-    _relationshipOtherController =
-        TextEditingController(text: widget.child.relationshipOther);
+    _relationshipOtherController = TextEditingController(
+      text: widget.child.relationshipOther,
+    );
+    _avatarId = widget.child.avatarId;
     _dob = widget.child.dateOfBirth;
     _gender = widget.child.gender;
     _relationship = CaregiverRelationships.isValid(widget.child.relationship)
@@ -64,6 +54,7 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
   /// Confirms the stored age group with the backend age calculator, which is
   /// the same source the assessment questionnaire uses for eligibility.
   Future<void> _refreshServerAge() async {
+    if (!mounted) return;
     setState(() {
       _ageLoading = true;
       _ageError = null;
@@ -96,43 +87,49 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (bytes.length > 5 * 1024 * 1024) {
-        setState(() => _error = NurtureLanguage.t(
-              'Image must be 5 MB or smaller.',
-              'تصویر 5 ایم بی یا اس سے چھوٹی ہونی چاہیے۔',
-            ));
-        return;
-      }
-      final dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-      File? file;
-      if (!kIsWeb) {
-        try {
-          file = File(picked.path);
-        } catch (_) {}
-      }
-      setState(() {
-        _newPhoto = file;
-        _newPhotoBytes = bytes;
-        _newPhotoDataUrl = dataUrl;
-        _removePhoto = false;
-        _error = null;
-      });
-    } catch (_) {
-      setState(() => _error = NurtureLanguage.t(
-            'Could not load selected picture.',
-            'منتخب کردہ تصویر لوڈ نہیں ہو سکی۔',
-          ));
-    }
+  Widget _avatarPicker() {
+    return Column(
+      children: [
+        ChildAvatar(radius: 46, avatarId: _avatarId),
+        const SizedBox(height: 8),
+        Text(NurtureLanguage.t('Choose an avatar', 'اوتار منتخب کریں')),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final id in ChildAvatar.validAvatars)
+              Semantics(
+                button: true,
+                selected: _avatarId == id,
+                label: id,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(40),
+                  onTap: _saving ? null : () => setState(() => _avatarId = id),
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _avatarId == id
+                            ? AppTheme.primaryTeal
+                            : Colors.transparent,
+                        width: 3,
+                      ),
+                    ),
+                    child: ChildAvatar(
+                      avatarId: id,
+                      radius: 27,
+                      showBorder: false,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 
   Future<void> _pickDob() async {
@@ -143,7 +140,7 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
       firstDate: AgeUtils.subtractMonths(today, 60),
       lastDate: today,
     );
-    if (picked != null) {
+    if (mounted && picked != null) {
       setState(() => _dob = DateUtils.dateOnly(picked));
       await _refreshServerAge();
     }
@@ -153,10 +150,12 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
     if (_saving) return;
     if (_relationship == CaregiverRelationships.otherCaregiverValue &&
         _relationshipOtherController.text.trim().isEmpty) {
-      setState(() => _error = NurtureLanguage.t(
-            'Please specify your relationship with the child.',
-            'براہ کرم بچے کے ساتھ اپنا رشتہ بیان کریں۔',
-          ));
+      setState(
+        () => _error = NurtureLanguage.t(
+          'Please specify your relationship with the child.',
+          'براہ کرم بچے کے ساتھ اپنا رشتہ بیان کریں۔',
+        ),
+      );
       return;
     }
     final dobErr = Validators.childDob(_dob);
@@ -177,10 +176,7 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
           relationship: _relationship,
           relationshipOther: _relationshipOtherController.text.trim(),
         ),
-        newPhotoFile: _newPhoto,
-        newPhotoBytes: _newPhotoBytes,
-        newPhotoDataUrl: _newPhotoDataUrl,
-        removePhoto: _removePhoto,
+        avatarId: _avatarId == widget.child.avatarId ? null : _avatarId,
       );
       if (!mounted) return;
       Navigator.pop(context);
@@ -197,7 +193,10 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          NurtureLanguage.t('Delete Child Profile?', 'بچے کا پروفائل حذف کریں؟'),
+          NurtureLanguage.t(
+            'Delete Child Profile?',
+            'بچے کا پروفائل حذف کریں؟',
+          ),
         ),
         content: Text(
           NurtureLanguage.t(
@@ -221,29 +220,27 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
       ),
     );
     if (ok == true) {
-      await (widget.state ?? AppStateProvider.instance)
-          .deleteChildProfile(widget.child.id);
+      await (widget.state ?? AppStateProvider.instance).deleteChildProfile(
+        widget.child.id,
+      );
       if (mounted) Navigator.pop(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final String? photoPathOrUrl = _removePhoto
-        ? null
-        : (_newPhotoDataUrl ??
-            _newPhoto?.path ??
-            widget.child.localPhotoPath);
-    final bool hasPhoto = !_removePhoto &&
-        (_newPhotoBytes != null ||
-            (photoPathOrUrl != null && photoPathOrUrl.isNotEmpty));
-
     return AppShellScaffold(
-      title: NurtureLanguage.t('Edit Child Profile', 'بچے کا پروفائل تبدیل کریں'),
+      title: NurtureLanguage.t(
+        'Edit Child Profile',
+        'بچے کا پروفائل تبدیل کریں',
+      ),
       actions: [
         IconButton(
-          tooltip: NurtureLanguage.t('Delete child profile', 'بچے کا پروفائل حذف کریں'),
-          onPressed: _confirmDelete,
+          tooltip: NurtureLanguage.t(
+            'Delete child profile',
+            'بچے کا پروفائل حذف کریں',
+          ),
+          onPressed: _saving ? null : _confirmDelete,
           icon: const Icon(Icons.delete_outline, color: AppTheme.highColor),
         ),
       ],
@@ -256,51 +253,7 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Column(
-                    children: [
-                      ChildAvatar(
-                        radius: 46,
-                        imageBytes: _newPhotoBytes,
-                        photoUrlOrPath: photoPathOrUrl,
-                        backgroundColor: AppTheme.mintSurface,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _pickPhoto,
-                            icon: const Icon(Icons.photo_library_outlined, size: 18),
-                            label: Text(
-                              hasPhoto
-                                  ? NurtureLanguage.t('Change Photo', 'تصویر تبدیل کریں')
-                                  : NurtureLanguage.t('Upload Photo', 'تصویر اپ لوڈ کریں'),
-                            ),
-                          ),
-                          if (hasPhoto)
-                            TextButton.icon(
-                              onPressed: () => setState(() {
-                                _newPhoto = null;
-                                _newPhotoBytes = null;
-                                _newPhotoDataUrl = null;
-                                _removePhoto = true;
-                              }),
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                size: 18,
-                                color: AppTheme.highColor,
-                              ),
-                              label: Text(
-                                NurtureLanguage.t('Remove', 'ہٹائیں'),
-                                style: const TextStyle(color: AppTheme.highColor),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                _avatarPicker(),
                 const SizedBox(height: 16),
                 Card(
                   child: Padding(
@@ -412,8 +365,9 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
                               'Your Relationship',
                               'آپ کا رشتہ',
                             ),
-                            prefixIcon:
-                                const Icon(Icons.family_restroom_rounded),
+                            prefixIcon: const Icon(
+                              Icons.family_restroom_rounded,
+                            ),
                           ),
                           items: [
                             for (final option in CaregiverRelationships.options)

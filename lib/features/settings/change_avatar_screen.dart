@@ -1,20 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/app_state_provider.dart';
 
-/// Change Avatar screen that uses the actual illustrated animal PNG assets
-/// extracted into ``assets/avatars/`` instead of drawing them with a custom
-/// painter.
-///
-/// Each avatar is stored on the account as a base64 data URL in
-/// ``localPhotoPath`` (the existing account-specific local avatar storage
-/// policy), so it is immediately picked up by [ChildAvatar] and survives
-/// logout/login through the encrypted local cache.
+/// Selects a bundled avatar and persists its ID through the backend.
 class ChangeAvatarScreen extends StatefulWidget {
   const ChangeAvatarScreen({super.key, this.state});
 
@@ -47,48 +37,30 @@ class _ChangeAvatarScreenState extends State<ChangeAvatarScreen> {
 
   String? _selected;
   String? _initialSelected;
-  final Map<String, String> _dataUrls = <String, String>{};
-  bool _loaded = false;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _loadAvatars();
+    final current = widget._provider.parentProfile?.avatarId;
+    _initialSelected = _animals.contains(current) ? current : 'bear';
+    _selected = _initialSelected;
   }
 
-  Future<void> _loadAvatars() async {
-    final current = widget._provider.parentProfile?.localPhotoPath;
-    for (final animal in _animals) {
-      final bytes = await rootBundle.load('assets/avatars/$animal.png');
-      _dataUrls[animal] =
-          'data:image/png;base64,${base64Encode(bytes.buffer.asUint8List())}';
-    }
-    if (!mounted) return;
-    setState(() {
-      _initialSelected = current != null && _dataUrls.containsValue(current)
-          ? _animals.firstWhere(
-              (a) => _dataUrls[a] == current,
-              orElse: () => _animals.first,
-            )
-          : _animals.first;
-      _selected = _initialSelected;
-      _loaded = true;
-    });
-  }
-
-  bool get _canConfirm => _loaded && _selected != null && _selected != _initialSelected;
+  bool get _canConfirm => _selected != null && _selected != _initialSelected;
 
   Future<void> _confirm() async {
     if (_saving || !_canConfirm) return;
     setState(() => _saving = true);
     try {
-      final dataUrl = _dataUrls[_selected];
-      if (dataUrl == null || dataUrl.isEmpty) throw Exception('No avatar selected.');
-      await widget._provider.updateParentProfile(localPhotoPath: dataUrl);
+      await widget._provider.updateParentProfile(avatarId: _selected!);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Avatar updated.')),
+        SnackBar(
+          content: Text(
+            NurtureLanguage.t('Avatar updated.', 'اواتار تبدیل ہو گیا۔'),
+          ),
+        ),
       );
       Navigator.of(context).pop();
     } catch (err) {
@@ -96,7 +68,12 @@ class _ChangeAvatarScreenState extends State<ChangeAvatarScreen> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not save avatar: $err'),
+          content: Text(
+            NurtureLanguage.t(
+              'Could not save avatar: $err',
+              'اواتار محفوظ نہیں ہو سکا۔',
+            ),
+          ),
           backgroundColor: AppTheme.highColor,
         ),
       );
@@ -105,14 +82,12 @@ class _ChangeAvatarScreenState extends State<ChangeAvatarScreen> {
 
   Widget _avatarItem(String animal) {
     final isSelected = _selected == animal;
-    final dataUrl = _dataUrls[animal];
-    final bytesLoaded = dataUrl != null && _loaded;
     return Semantics(
       button: true,
       label: '${animal[0].toUpperCase()}${animal.substring(1)} avatar',
       selected: isSelected,
       child: GestureDetector(
-        onTap: () => setState(() => _selected = animal),
+        onTap: _saving ? null : () => setState(() => _selected = animal),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -134,20 +109,12 @@ class _ChangeAvatarScreenState extends State<ChangeAvatarScreen> {
                     : null,
               ),
               child: ClipOval(
-                child: bytesLoaded
-                    ? Image.memory(
-                        base64Decode(dataUrl.split(',').last),
-                        fit: BoxFit.cover,
-                        width: 88,
-                        height: 88,
-                      )
-                    : const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
+                child: Image.asset(
+                  'assets/avatars/$animal.png',
+                  fit: BoxFit.cover,
+                  width: 88,
+                  height: 88,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -164,6 +131,7 @@ class _ChangeAvatarScreenState extends State<ChangeAvatarScreen> {
   }
 
   int _crossAxisCount(double width) {
+    if (width < 310) return 2;
     if (width < 520) return 3;
     if (width < 800) return 4;
     return 5;
@@ -206,8 +174,8 @@ class _ChangeAvatarScreenState extends State<ChangeAvatarScreen> {
                           decoration: BoxDecoration(
                             color:
                                 Theme.of(context).brightness == Brightness.light
-                                    ? const Color(0xFFF8F8F8)
-                                    : AppTheme.darkCard,
+                                ? const Color(0xFFF8F8F8)
+                                : AppTheme.darkCard,
                             borderRadius: BorderRadius.circular(18),
                           ),
                           child: Row(

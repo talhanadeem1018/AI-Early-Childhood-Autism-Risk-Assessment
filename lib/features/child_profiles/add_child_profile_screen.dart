@@ -1,9 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/relationships.dart';
 import '../../core/localization/app_strings.dart';
@@ -31,9 +26,7 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
   DateTime? _dob;
   String _gender = 'prefer_not_to_say';
   String? _relationship;
-  File? _photoFile;
-  Uint8List? _photoBytes;
-  String? _photoDataUrl;
+  String? _avatarId;
   bool _saving = false;
   String? _error;
   Map<String, dynamic>? _serverAge;
@@ -47,42 +40,74 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (bytes.length > 5 * 1024 * 1024) {
-        setState(() => _error = NurtureLanguage.t(
-              'Selected image must be smaller than 5 MB.',
-              'منتخب کردہ تصویر 5 ایم بی سے کم ہونی چاہیے۔',
-            ));
-        return;
-      }
-      final dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-      File? file;
-      if (!kIsWeb) {
-        try {
-          file = File(picked.path);
-        } catch (_) {}
-      }
-      setState(() {
-        _photoBytes = bytes;
-        _photoDataUrl = dataUrl;
-        _photoFile = file;
-        _error = null;
-      });
-    } catch (_) {
-      setState(() => _error = NurtureLanguage.t(
-            'Could not load the selected picture. Please try another.',
-            'منتخب کردہ تصویر لوڈ نہیں ہو سکی۔ براہ کرم کوئی دوسری منتخب کریں۔',
-          ));
-    }
+  Widget _avatarPicker() {
+    return Column(
+      children: [
+        if (_avatarId != null)
+          ChildAvatar(radius: 46, avatarId: _avatarId)
+        else
+          const CircleAvatar(radius: 46, child: Icon(Icons.shuffle, size: 36)),
+        const SizedBox(height: 8),
+        Text(
+          NurtureLanguage.t(
+            'Choose an avatar (optional)',
+            'اوتار منتخب کریں (اختیاری)',
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final id in ChildAvatar.validAvatars)
+              Semantics(
+                button: true,
+                selected: _avatarId == id,
+                label: id,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(40),
+                  onTap: _saving ? null : () => setState(() => _avatarId = id),
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _avatarId == id
+                            ? AppTheme.primaryTeal
+                            : Colors.transparent,
+                        width: 3,
+                      ),
+                    ),
+                    child: ChildAvatar(
+                      avatarId: id,
+                      radius: 27,
+                      showBorder: false,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        TextButton.icon(
+          onPressed: _saving || _avatarId == null
+              ? null
+              : () => setState(() => _avatarId = null),
+          icon: const Icon(Icons.shuffle),
+          label: Text(
+            NurtureLanguage.t('Assign automatically', 'خودکار انتخاب'),
+          ),
+        ),
+        if (_avatarId == null)
+          Text(
+            NurtureLanguage.t(
+              'A random avatar will be assigned when saved.',
+              'محفوظ کرنے پر ایک اوتار خودکار طور پر منتخب ہوگا۔',
+            ),
+            textAlign: TextAlign.center,
+          ),
+      ],
+    );
   }
 
   Future<void> _pickDob() async {
@@ -144,18 +169,22 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
     if (_saving) return;
     final dobErr = Validators.childDob(_dob);
     if (_relationship == null) {
-      setState(() => _error = NurtureLanguage.t(
-            'Please select your relationship with the child.',
-            'براہ کرم بچے کے ساتھ اپنا رشتہ منتخب کریں۔',
-          ));
+      setState(
+        () => _error = NurtureLanguage.t(
+          'Please select your relationship with the child.',
+          'براہ کرم بچے کے ساتھ اپنا رشتہ منتخب کریں۔',
+        ),
+      );
       return;
     }
     if (_relationship == CaregiverRelationships.otherCaregiverValue &&
         _relationshipOtherController.text.trim().isEmpty) {
-      setState(() => _error = NurtureLanguage.t(
-            'Please specify your relationship with the child.',
-            'براہ کرم بچے کے ساتھ اپنا رشتہ بیان کریں۔',
-          ));
+      setState(
+        () => _error = NurtureLanguage.t(
+          'Please specify your relationship with the child.',
+          'براہ کرم بچے کے ساتھ اپنا رشتہ بیان کریں۔',
+        ),
+      );
       return;
     }
     if (!_formKey.currentState!.validate() || dobErr != null) {
@@ -173,9 +202,7 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
         gender: _gender,
         relationship: _relationship ?? CaregiverRelationships.unspecifiedValue,
         relationshipOther: _relationshipOtherController.text.trim(),
-        photoFile: _photoFile,
-        photoBytes: _photoBytes,
-        photoDataUrl: _photoDataUrl,
+        avatarId: _avatarId,
       );
       if (!mounted) return;
       Navigator.pop(context);
@@ -200,50 +227,7 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Column(
-                    children: [
-                      ChildAvatar(
-                        radius: 46,
-                        imageBytes: _photoBytes,
-                        photoUrlOrPath: _photoDataUrl ?? _photoFile?.path,
-                        backgroundColor: AppTheme.mintSurface,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _pickPhoto,
-                            icon: const Icon(Icons.photo_library_outlined, size: 18),
-                            label: Text(
-                              (_photoBytes == null && _photoFile == null)
-                                  ? NurtureLanguage.t('Upload Photo', 'تصویر اپ لوڈ کریں')
-                                  : NurtureLanguage.t('Change Photo', 'تصویر تبدیل کریں'),
-                            ),
-                          ),
-                          if (_photoBytes != null || _photoFile != null)
-                            TextButton.icon(
-                              onPressed: () => setState(() {
-                                _photoFile = null;
-                                _photoBytes = null;
-                                _photoDataUrl = null;
-                              }),
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                size: 18,
-                                color: AppTheme.highColor,
-                              ),
-                              label: Text(
-                                NurtureLanguage.t('Remove', 'ہٹائیں'),
-                                style: const TextStyle(color: AppTheme.highColor),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                _avatarPicker(),
                 const SizedBox(height: 16),
                 Card(
                   child: Padding(
@@ -366,7 +350,9 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
                               'Your Relationship',
                               'آپ کا رشتہ',
                             ),
-                            prefixIcon: const Icon(Icons.family_restroom_rounded),
+                            prefixIcon: const Icon(
+                              Icons.family_restroom_rounded,
+                            ),
                           ),
                           items: [
                             for (final option in CaregiverRelationships.options)

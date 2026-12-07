@@ -7,6 +7,7 @@ class ChildProfile {
     this.relationship = 'parent',
     this.relationshipOther = '',
     this.phone = '',
+    this.avatarId = 'panda',
     this.localPhotoPath,
     this.createdAt,
     this.isPendingSync = false,
@@ -19,9 +20,26 @@ class ChildProfile {
   final String relationship;
   final String relationshipOther;
   final String phone;
+  final String avatarId;
   final String? localPhotoPath;
   final DateTime? createdAt;
   final bool isPendingSync;
+
+  static const validAvatars = {
+    'bear',
+    'deer',
+    'elephant',
+    'fox',
+    'giraffe',
+    'koala',
+    'lion',
+    'monkey',
+    'owl',
+    'panda',
+    'penguin',
+  };
+
+  String get avatarAssetPath => 'assets/avatars/$avatarId.png';
 
   ChildProfile copyWith({
     String? id,
@@ -31,6 +49,7 @@ class ChildProfile {
     String? relationship,
     String? relationshipOther,
     String? phone,
+    String? avatarId,
     String? localPhotoPath,
     bool clearLocalPhoto = false,
     bool? isPendingSync,
@@ -43,31 +62,37 @@ class ChildProfile {
       relationship: relationship ?? this.relationship,
       relationshipOther: relationshipOther ?? this.relationshipOther,
       phone: phone ?? this.phone,
-      localPhotoPath:
-          clearLocalPhoto ? null : (localPhotoPath ?? this.localPhotoPath),
+      avatarId: avatarId ?? this.avatarId,
+      localPhotoPath: clearLocalPhoto
+          ? null
+          : (localPhotoPath ?? this.localPhotoPath),
       createdAt: createdAt,
       isPendingSync: isPendingSync ?? this.isPendingSync,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'child_name': childName,
-        'date_of_birth':
-            '${dateOfBirth.year.toString().padLeft(4, '0')}-${dateOfBirth.month.toString().padLeft(2, '0')}-${dateOfBirth.day.toString().padLeft(2, '0')}',
-        'gender': gender,
-        'relationship': relationship,
-        'relationship_other': relationshipOther,
-        'phone': phone,
-        'local_photo_path': localPhotoPath,
-        'created_at': createdAt?.toIso8601String(),
-        'is_pending_sync': isPendingSync,
-      };
+    'id': id,
+    'child_name': childName,
+    'date_of_birth':
+        '${dateOfBirth.year.toString().padLeft(4, '0')}-${dateOfBirth.month.toString().padLeft(2, '0')}-${dateOfBirth.day.toString().padLeft(2, '0')}',
+    'gender': gender,
+    'relationship': relationship,
+    'relationship_other': relationshipOther,
+    'phone': phone,
+    'avatar_id': avatarId,
+    'local_photo_path': localPhotoPath,
+    'created_at': createdAt?.toIso8601String(),
+    'is_pending_sync': isPendingSync,
+  };
 
   factory ChildProfile.fromJson(Map<String, dynamic> json) {
     final dobRaw = (json['date_of_birth'] ?? '').toString();
     final parsedDob = DateTime.tryParse(dobRaw) ?? DateTime.now();
     final localRaw = (json['local_photo_path'] as String?)?.trim();
+
+    final avatar = (json['avatar_id'] ?? '').toString();
+
     return ChildProfile(
       id: (json['id'] ?? '').toString(),
       childName: (json['child_name'] ?? '').toString(),
@@ -76,6 +101,7 @@ class ChildProfile {
       relationship: (json['relationship'] ?? 'parent').toString(),
       relationshipOther: (json['relationship_other'] ?? '').toString(),
       phone: (json['phone'] ?? '').toString(),
+      avatarId: validAvatars.contains(avatar) ? avatar : 'panda',
       localPhotoPath: (localRaw == null || localRaw.isEmpty) ? null : localRaw,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())

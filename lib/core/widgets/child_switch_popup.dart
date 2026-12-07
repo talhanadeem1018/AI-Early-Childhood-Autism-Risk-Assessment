@@ -25,7 +25,8 @@ List<ChildSwitchChoice> buildChildSwitchChoices(
   List<ChildProfile> children, {
   required String activeChildId,
 }) {
-  final ordered = List<ChildProfile>.from(children)..sort((a, b) {
+  final ordered = List<ChildProfile>.from(children)
+    ..sort((a, b) {
       final aActive = a.id == activeChildId ? 0 : 1;
       final bActive = b.id == activeChildId ? 0 : 1;
       if (aActive != bActive) return aActive.compareTo(bActive);
@@ -58,8 +59,10 @@ class ChildSwitchPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final choices =
-        buildChildSwitchChoices(children, activeChildId: activeChildId);
+    final choices = buildChildSwitchChoices(
+      children,
+      activeChildId: activeChildId,
+    );
     final theme = Theme.of(context);
 
     return Column(
@@ -67,10 +70,7 @@ class ChildSwitchPopup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final choice in choices)
-          _ChoiceRow(
-            choice: choice,
-            onTap: () => onSelect(choice.child),
-          ),
+          _ChoiceRow(choice: choice, onTap: () => onSelect(choice.child)),
         const Divider(height: 1, thickness: 1),
         ListTile(
           visualDensity: VisualDensity.compact,
@@ -140,10 +140,9 @@ class _ChoiceRow extends StatelessWidget {
           child: Row(
             children: [
               ChildAvatar(
-                photoUrlOrPath: choice.child.localPhotoPath,
+                avatarId: choice.child.avatarId,
                 radius: 20,
-                backgroundColor:
-                    AppTheme.primaryTeal.withValues(alpha: 0.14),
+                backgroundColor: AppTheme.primaryTeal.withValues(alpha: 0.14),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -155,7 +154,9 @@ class _ChoiceRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                        fontWeight: selected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                         color: selected ? AppTheme.deepTeal : null,
                       ),
                     ),
