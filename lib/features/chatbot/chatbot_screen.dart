@@ -14,6 +14,7 @@ import '../../core/constants/app_config.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/services/session_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/child_avatar.dart';
 import '../../models/child_profile.dart';
 import '../../providers/app_state_provider.dart';
 
@@ -61,7 +62,10 @@ class ChatActivity {
 
   static List<String> _stringList(dynamic value) {
     if (value is! List) return const [];
-    return value.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList();
+    return value
+        .map((e) => e.toString())
+        .where((e) => e.trim().isNotEmpty)
+        .toList();
   }
 }
 
@@ -117,8 +121,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   late final stt.SpeechToText _speech;
 
   bool _isListening = false;
-  bool _isSpeaking = false;
-  bool _voiceMode = false;
+  ChatMessage? _speakingMessage;
+  bool _changingAudio = false;
   bool _isSending = false;
   String? _error;
   String? _lastFailedText;
@@ -151,34 +155,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     final provider = widget.state ?? AppStateProvider.instance;
     _children = widget.children ?? provider.children;
     _child = widget.child ?? provider.activeChild;
-    _addInitialGreeting();
   }
 
   void _initTts() {
     _tts = FlutterTts();
-    _tts.setStartHandler(() {
-      if (mounted) setState(() => _isSpeaking = true);
-    });
     _tts.setCompletionHandler(() {
-      if (mounted) setState(() => _isSpeaking = false);
+      if (mounted && !_changingAudio) setState(() => _speakingMessage = null);
     });
     _tts.setErrorHandler((_) {
-      if (mounted) setState(() => _isSpeaking = false);
+      if (mounted && !_changingAudio) setState(() => _speakingMessage = null);
     });
-  }
-
-  void _addInitialGreeting() {
-    _messages.add(
-      ChatMessage(
-        role: 'assistant',
-        content: NurtureLanguage.t(
-          'Welcome! I am the GrowSteps AI Assistant. Ask me about your child\'s assessment results, developmental milestones (0–5 years) or suitable home activities.',
-          'خوش آمدید! میں GrowSteps AI Assistant ہوں۔ اپنے بچے کے نتائج، نشوونما کے مراحل (۰–۵ سال) یا گھریلو سرگرمیوں کے بارے میں پوچھیں۔',
-        ),
-        timestamp: DateTime.now(),
-        language: _language,
-      ),
-    );
   }
 
   @override
@@ -200,7 +186,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   void _switchChild(ChildProfile child) {
     if (child.id == _child?.id) return;
     _tts.stop();
-    if (mounted) setState(() => _isSpeaking = false);
+    if (mounted) setState(() => _speakingMessage = null);
     _generation++;
     setState(() {
       _child = child;
@@ -210,7 +196,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       _lastFailedRequestId = null;
       _isSending = false;
     });
-    _addInitialGreeting();
   }
 
   // ---------------------------------------------------------------------------
@@ -298,15 +283,33 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     }
   }
 
-  Future<void> _speak(String text, String lang) async {
-    if (_isSpeaking) {
+  Future<void> _speak(ChatMessage msg) async {
+    if (_changingAudio) return;
+    final stopOnly = identical(_speakingMessage, msg);
+    final gen = _generation;
+    _changingAudio = true;
+    try {
       await _tts.stop();
-      setState(() => _isSpeaking = false);
-      return;
+      if (!mounted || gen != _generation) return;
+      setState(() => _speakingMessage = null);
+      if (stopOnly) return;
+      await _tts.setLanguage(msg.language == 'ur' ? 'ur-PK' : 'en-US');
+      await _tts.setSpeechRate(0.5);
+      if (!mounted || gen != _generation) return;
+      setState(() => _speakingMessage = msg);
+      _changingAudio = false;
+      final spoken = [
+        msg.content,
+        if (msg.followUpQuestion != null) msg.followUpQuestion!,
+      ].join(' ');
+      await _tts.speak(spoken);
+    } catch (_) {
+      if (mounted && gen == _generation) {
+        setState(() => _speakingMessage = null);
+      }
+    } finally {
+      _changingAudio = false;
     }
-    await _tts.setLanguage(lang == 'ur' ? 'ur-PK' : 'en-US');
-    await _tts.setSpeechRate(0.5);
-    await _tts.speak(text);
   }
 
   Future<void> _sendMessage([String? preset, String? retryId]) async {
@@ -362,12 +365,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               'request_id': requestId,
             }),
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(const Duration(seconds: 90));
 
       if (!mounted || gen != _generation) return;
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final data =
+            jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         final replyLang = (data['language'] ?? _language).toString();
         final activities = (data['recommended_activities'] as List? ?? const [])
             .whereType<Map>()
@@ -386,17 +390,12 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           _isSending = false;
         });
         _scrollToBottom();
-        if (_voiceMode) {
-          try {
-            await _speak(botMsg.content, replyLang);
-          } catch (_) {
-            // The reply has arrived. Audio failure does not retry the message.
-          }
-        }
       } else {
         _handleFailure(gen, text, requestId, response.statusCode);
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Chatbot error type: ${e.runtimeType}');
+
       if (!mounted || gen != _generation) return;
       _handleFailure(gen, text, requestId, 0);
     }
@@ -404,29 +403,33 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   void _handleFailure(int gen, String text, String requestId, int status) {
     if (!mounted || gen != _generation) return;
-    final retryable = status == 0 || status == 408 || status == 429 || status >= 500;
+    final retryable =
+        status == 0 || status == 408 || status == 429 || status >= 500;
     setState(() {
       _isSending = false;
       _lastFailedText = retryable ? text : null;
       _lastFailedRequestId = retryable ? requestId : null;
       _error = switch (status) {
         0 => NurtureLanguage.t(
-            'Could not reach the assistant. Check your connection and retry.',
-            'معاون تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔',
-          ),
-        401 => NurtureLanguage.t('Please sign in again.', 'براہ کرم دوبارہ سائن ان کریں۔'),
+          'Could not reach the assistant. Check your connection and retry.',
+          'معاون تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔',
+        ),
+        401 => NurtureLanguage.t(
+          'Please sign in again.',
+          'براہ کرم دوبارہ سائن ان کریں۔',
+        ),
         403 || 404 => NurtureLanguage.t(
-            'This child profile is unavailable to this account.',
-            'یہ پروفائل اس اکاؤنٹ کے لیے دستیاب نہیں ہے۔',
-          ),
+          'This child profile is unavailable to this account.',
+          'یہ پروفائل اس اکاؤنٹ کے لیے دستیاب نہیں ہے۔',
+        ),
         _ when retryable => NurtureLanguage.t(
-            'The assistant is temporarily unavailable. Please retry.',
-            'معاون اس وقت دستیاب نہیں۔ براہ کرم دوبارہ کوشش کریں۔',
-          ),
+          'The assistant is temporarily unavailable. Please retry.',
+          'معاون اس وقت دستیاب نہیں۔ براہ کرم دوبارہ کوشش کریں۔',
+        ),
         _ => NurtureLanguage.t(
-            'This message could not be accepted. Please enter it again.',
-            'یہ پیغام قبول نہیں ہو سکا۔ براہ کرم اسے دوبارہ لکھیں۔',
-          ),
+          'This message could not be accepted. Please enter it again.',
+          'یہ پیغام قبول نہیں ہو سکا۔ براہ کرم اسے دوبارہ لکھیں۔',
+        ),
       };
     });
   }
@@ -461,7 +464,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent + 60,
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 900),
           curve: Curves.easeOut,
         );
       }
@@ -470,7 +473,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   String _ageText(ChildProfile child) {
     final now = DateTime.now();
-    var months = (now.year - child.dateOfBirth.year) * 12 +
+    var months =
+        (now.year - child.dateOfBirth.year) * 12 +
         now.month -
         child.dateOfBirth.month;
     if (now.day < child.dateOfBirth.day) months--;
@@ -490,328 +494,477 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          NurtureLanguage.t('GrowSteps AI Assistant', 'GrowSteps AI Assistant'),
+        centerTitle: false,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('GrowSteps AI'),
+            Text(
+              NurtureLanguage.t('Development assistant', 'نشوونما کا معاون'),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
         ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              _voiceMode ? Icons.volume_up : Icons.volume_off,
-              color: _voiceMode ? AppTheme.primaryTeal : Colors.grey,
-            ),
-            tooltip: _voiceMode ? 'Voice Mode: ON' : 'Voice Mode: OFF (Silent)',
-            onPressed: () {
-              setState(() {
-                _voiceMode = !_voiceMode;
-                if (!_voiceMode && _isSpeaking) {
-                  _tts.stop();
-                  _isSpeaking = false;
-                }
-              });
-            },
-          ),
-        ],
       ),
-      body: Column(
-        children: [
-          if (_children.length > 1)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                children: [
-                  const Icon(Icons.child_care, size: 20, color: AppTheme.primaryTeal),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: DropdownButton<String>(
-                      value: child?.id,
-                      isExpanded: true,
-                      underline: const SizedBox.shrink(),
-                      items: _children
-                          .map(
-                            (c) => DropdownMenuItem<String>(
-                              value: c.id,
-                              child: Text(c.childName),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (id) {
-                        for (final c in _children) {
-                          if (c.id == id) {
-                            _switchChild(c);
-                            break;
-                          }
-                        }
-                      },
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            children: [
+              if (child != null)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryTeal.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(18),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          if (child != null)
-            Container(
-              width: double.infinity,
-              color: AppTheme.primaryTeal.withValues(alpha: 0.08),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text(
-                NurtureLanguage.t(
-                  '${child.childName} • ${_ageText(child)}',
-                  '${child.childName} • ${_ageText(child)}',
-                ),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.primaryTeal,
-                ),
-              ),
-            ),
-          Container(
-            color: Colors.amber.shade50,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline, size: 18, color: Colors.orange),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isUrdu
-                        ? 'رہنمائی: یہ چیٹ بوٹ صرف آگاہی کے لیے ہے۔ یہ کوئی طبی تشخیص نہیں کرتا۔'
-                        : 'Notice: Screening & awareness only. Not a substitute for clinical diagnosis.',
-                    style: TextStyle(fontSize: 11, color: Colors.amber.shade900),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_error != null)
-            Container(
-              width: double.infinity,
-              color: Colors.red.shade50,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, size: 18, color: Colors.red),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(_error!, style: const TextStyle(fontSize: 12))),
-                  if (_lastFailedText != null)
-                    TextButton(onPressed: _retryLast, child: Text(NurtureLanguage.t('Retry', 'دوبارہ'))),
-                ],
-              ),
-            ),
-          Expanded(
-            child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final msg = _messages[index];
-                      final isUser = msg.role == 'user';
-                      final isMsgUrdu = msg.language == 'ur';
-                      return Align(
-                        alignment:
-                            isUser ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.of(context).size.width * 0.82,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: isUser
-                                ? AppTheme.primaryTeal
-                                : msg.assessmentSummary
-                                    ? AppTheme.mintSurface
-                                    : Colors.grey.shade100,
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(16),
-                              topRight: const Radius.circular(16),
-                              bottomLeft: Radius.circular(isUser ? 16 : 4),
-                              bottomRight: Radius.circular(isUser ? 4 : 16),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
+                    child: Row(
+                      children: [
+                        ChildAvatar(
+                          avatarId: child.avatarId,
+                          radius: 25,
+                          showBorder: false,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (_children.length > 1)
+                                DropdownButton<String>(
+                                  value: _children.any((c) => c.id == child.id)
+                                      ? child.id
+                                      : null,
+                                  isExpanded: true,
+                                  isDense: true,
+                                  underline: const SizedBox.shrink(),
+                                  items: _children
+                                      .map(
+                                        (c) => DropdownMenuItem(
+                                          value: c.id,
+                                          child: Text(
+                                            c.childName,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (id) {
+                                    for (final c in _children) {
+                                      if (c.id == id) {
+                                        _switchChild(c);
+                                        break;
+                                      }
+                                    }
+                                  },
+                                )
+                              else
+                                Text(
+                                  child.childName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                              Text(
+                                _ageText(child),
+                                style: const TextStyle(
+                                  color: AppTheme.primaryTeal,
+                                ),
                               ),
                             ],
                           ),
-                          child: Column(
-                            crossAxisAlignment: isUser
-                                ? CrossAxisAlignment.end
-                                : CrossAxisAlignment.start,
-                            children: [
-                              if (msg.assessmentSummary)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.assignment_turned_in_outlined,
-                                          size: 16, color: AppTheme.primaryTeal),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        NurtureLanguage.t(
-                                          'Assessment Summary',
-                                          'اسیسمنٹ کا خلاصہ',
-                                        ),
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12.5,
-                                          color: AppTheme.primaryTeal,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              Directionality(
-                                textDirection:
-                                    isMsgUrdu ? TextDirection.rtl : TextDirection.ltr,
-                                child: Text(
-                                  msg.content,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    height: 1.4,
-                                    color: isUser ? Colors.white : Colors.black87,
-                                  ),
-                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_error != null)
+                Container(
+                  width: double.infinity,
+                  color: Colors.red.shade50,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        size: 18,
+                        color: Colors.red,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      if (_lastFailedText != null)
+                        TextButton(
+                          onPressed: _retryLast,
+                          child: Text(NurtureLanguage.t('Retry', 'دوبارہ')),
+                        ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: _messages.isEmpty
+                    ? _welcome(child)
+                    : ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) {
+                          final msg = _messages[index];
+                          final isUser = msg.role == 'user';
+                          final isMsgUrdu = msg.language == 'ur';
+                          return Align(
+                            alignment: isUser
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    (MediaQuery.of(context).size.width * 0.82)
+                                        .clamp(0.0, 580.0)
+                                        .toDouble(),
                               ),
-                              for (final activity in msg.activities) ...[
-                                const SizedBox(height: 10),
-                                _ActivityCard(
-                                  activity: activity,
-                                  onOpenLink: _openLink,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isUser
+                                    ? AppTheme.primaryTeal
+                                    : msg.assessmentSummary
+                                    ? AppTheme.mintSurface
+                                    : Colors.grey.shade100,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(16),
+                                  topRight: const Radius.circular(16),
+                                  bottomLeft: Radius.circular(isUser ? 16 : 4),
+                                  bottomRight: Radius.circular(isUser ? 4 : 16),
                                 ),
-                              ],
-                              if (msg.followUpQuestion != null &&
-                                  msg.followUpQuestion!.trim().isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Directionality(
-                                  textDirection: isMsgUrdu
-                                      ? TextDirection.rtl
-                                      : TextDirection.ltr,
-                                  child: Text(
-                                    msg.followUpQuestion!,
-                                    style: const TextStyle(
-                                      fontStyle: FontStyle.italic,
-                                      fontSize: 13,
-                                      color: AppTheme.primaryTeal,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.04),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: isUser
+                                    ? CrossAxisAlignment.end
+                                    : CrossAxisAlignment.start,
+                                children: [
+                                  if (msg.assessmentSummary)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.assignment_turned_in_outlined,
+                                            size: 16,
+                                            color: AppTheme.primaryTeal,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            NurtureLanguage.t(
+                                              'Assessment Summary',
+                                              'اسیسمنٹ کا خلاصہ',
+                                            ),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12.5,
+                                              color: AppTheme.primaryTeal,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  Directionality(
+                                    textDirection: isMsgUrdu
+                                        ? TextDirection.rtl
+                                        : TextDirection.ltr,
+                                    child: Text(
+                                      msg.content,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        height: 1.4,
+                                        color: isUser
+                                            ? Colors.white
+                                            : Colors.black87,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                              if (!isUser) ...[
-                                const SizedBox(height: 6),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    InkWell(
-                                      onTap: () =>
-                                          _speak(msg.content, msg.language),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 4, vertical: 2),
-                                        child: Icon(
-                                          _isSpeaking
-                                              ? Icons.stop
-                                              : Icons.volume_up,
-                                          size: 16,
-                                          color: Colors.grey.shade600,
-                                        ),
-                                      ),
+                                  for (final activity in msg.activities) ...[
+                                    const SizedBox(height: 10),
+                                    _ActivityCard(
+                                      activity: activity,
+                                      onOpenLink: _openLink,
                                     ),
-                                    Tooltip(
-                                      message: NurtureLanguage.t(
-                                        'Copy response',
-                                        'جواب کاپی کریں',
-                                      ),
-                                      child: InkWell(
-                                        key: const Key('copy-response'),
-                                        onTap: () => _copyResponse(msg),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 4, vertical: 2),
-                                          child: Icon(
-                                            Icons.copy,
-                                            size: 16,
-                                            color: Colors.grey.shade600,
-                                          ),
+                                  ],
+                                  if (msg.followUpQuestion != null &&
+                                      msg.followUpQuestion!
+                                          .trim()
+                                          .isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Directionality(
+                                      textDirection: isMsgUrdu
+                                          ? TextDirection.rtl
+                                          : TextDirection.ltr,
+                                      child: Text(
+                                        msg.followUpQuestion!,
+                                        style: const TextStyle(
+                                          fontStyle: FontStyle.italic,
+                                          fontSize: 13,
+                                          color: AppTheme.primaryTeal,
                                         ),
                                       ),
                                     ),
                                   ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          if (_isSending)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isUrdu ? 'اے آئی جواب تیار کر رہا ہے...' : 'AI is thinking...',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ],
+                                  if (!isUser) ...[
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        InkWell(
+                                          onTap: () => _speak(msg),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 2,
+                                            ),
+                                            child: Icon(
+                                              identical(_speakingMessage, msg)
+                                                  ? Icons.stop
+                                                  : Icons.volume_up,
+                                              size: 16,
+                                              color: Colors.grey.shade600,
+                                            ),
+                                          ),
+                                        ),
+                                        Tooltip(
+                                          message: NurtureLanguage.t(
+                                            'Copy response',
+                                            'جواب کاپی کریں',
+                                          ),
+                                          child: InkWell(
+                                            key: const Key('copy-response'),
+                                            onTap: () => _copyResponse(msg),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 4,
+                                                    vertical: 2,
+                                                  ),
+                                              child: Icon(
+                                                Icons.copy,
+                                                size: 16,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ),
-            ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Colors.grey.shade200)),
-            ),
-            child: SafeArea(
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      _isListening ? Icons.mic : Icons.mic_none,
-                      color: _isListening ? Colors.red : AppTheme.primaryTeal,
-                    ),
-                    tooltip: isUrdu ? 'آواز کے ذریعے بولیں' : 'Speak via microphone',
-                    onPressed: _toggleListening,
+              if (_isSending)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
                   ),
-                  Expanded(
-                    child: TextField(
-                      controller: _textController,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _sendMessage(),
-                      decoration: InputDecoration(
-                        hintText: isUrdu
-                            ? 'سوال لکھیں یا مائیک دبائیں...'
-                            : 'Ask a question or tap mic...',
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
+                  child: Row(
+                    children: [
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        isUrdu
+                            ? 'اے آئی جواب تیار کر رہا ہے...'
+                            : 'AI is thinking...',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    icon: const Icon(Icons.send, color: AppTheme.primaryTeal),
-                    onPressed: _isSending ? null : () => _sendMessage(),
+                ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                ),
+                child: SafeArea(
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          _isListening ? Icons.mic : Icons.mic_none,
+                          color: _isListening
+                              ? Colors.red
+                              : AppTheme.primaryTeal,
+                        ),
+                        tooltip: isUrdu
+                            ? 'آواز کے ذریعے بولیں'
+                            : 'Speak via microphone',
+                        onPressed: _toggleListening,
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _textController,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _sendMessage(),
+                          decoration: InputDecoration(
+                            hintText: isUrdu
+                                ? 'سوال لکھیں یا مائیک دبائیں...'
+                                : 'Ask a question or tap mic...',
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide(
+                                color: Colors.grey.shade300,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.send,
+                          color: AppTheme.primaryTeal,
+                        ),
+                        onPressed: _isSending ? null : () => _sendMessage(),
+                      ),
+                    ],
                   ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                child: Text(
+                  NurtureLanguage.t(
+                    'Developmental guidance, not a medical diagnosis.',
+                    'نشوونما کی رہنمائی، طبی تشخیص نہیں۔',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _welcome(ChildProfile? child) {
+    final name =
+        child?.childName ?? NurtureLanguage.t('your child', 'آپ کے بچے');
+    final questions = [
+      NurtureLanguage.t(
+        "Explain my child's assessment",
+        'میرے بچے کی اسیسمنٹ سمجھائیں',
+      ),
+      NurtureLanguage.t(
+        'How can I improve communication?',
+        'بات چیت بہتر کیسے بناؤں؟',
+      ),
+      NurtureLanguage.t('Suggest home activities', 'گھریلو سرگرمیاں بتائیں'),
+      NurtureLanguage.t(
+        'What milestones should I expect?',
+        'نشوونما کے کون سے مراحل متوقع ہیں؟',
+      ),
+    ];
+    final icons = [
+      Icons.bar_chart,
+      Icons.chat_bubble_outline,
+      Icons.extension_outlined,
+      Icons.spa_outlined,
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const SizedBox(height: 16),
+        const CircleAvatar(
+          radius: 32,
+          backgroundColor: Color(0xFFE0F3EC),
+          child: Icon(
+            Icons.smart_toy_outlined,
+            size: 32,
+            color: AppTheme.primaryTeal,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          NurtureLanguage.t(
+            'How can I help you?',
+            'میں آپ کی کیا مدد کر سکتا ہوں؟',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          NurtureLanguage.t(
+            "I'm here to help you understand $name's development and support their growth.",
+            'میں $name کی نشوونما سمجھنے میں آپ کی مدد کے لیے حاضر ہوں۔',
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        Text(
+          NurtureLanguage.t('Suggested questions', 'تجویز کردہ سوالات'),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        for (var i = 0; i < questions.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton(
+              onPressed: child == null || _isSending
+                  ? null
+                  : () => _sendMessage(questions[i]),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.all(14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(icons[i], color: AppTheme.primaryTeal),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(questions[i])),
+                  const Icon(Icons.north_east, size: 16),
                 ],
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -836,8 +989,11 @@ class _ActivityCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.lightbulb_outline,
-                    size: 18, color: AppTheme.primaryTeal),
+                const Icon(
+                  Icons.lightbulb_outline,
+                  size: 18,
+                  color: AppTheme.primaryTeal,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -856,7 +1012,8 @@ class _ActivityCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(activity.purpose, style: const TextStyle(fontSize: 12.5)),
             ],
-            if (activity.domain != null || activity.durationMinutes != null) ...[
+            if (activity.domain != null ||
+                activity.durationMinutes != null) ...[
               const SizedBox(height: 4),
               Text(
                 [
@@ -864,7 +1021,10 @@ class _ActivityCard extends StatelessWidget {
                   if (activity.durationMinutes != null)
                     '${activity.durationMinutes} min',
                 ].join(' • '),
-                style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppTheme.textMuted,
+                ),
               ),
             ],
             if (activity.materials.isNotEmpty) ...[
@@ -890,8 +1050,11 @@ class _ActivityCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.shield_outlined,
-                      size: 14, color: AppTheme.moderateColor),
+                  const Icon(
+                    Icons.shield_outlined,
+                    size: 14,
+                    color: AppTheme.moderateColor,
+                  ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -909,11 +1072,18 @@ class _ActivityCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.open_in_new, size: 14, color: AppTheme.primaryTeal),
+                    const Icon(
+                      Icons.open_in_new,
+                      size: 14,
+                      color: AppTheme.primaryTeal,
+                    ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        NurtureLanguage.t('Approved reference', 'منظور شدہ حوالہ'),
+                        NurtureLanguage.t(
+                          'Approved reference',
+                          'منظور شدہ حوالہ',
+                        ),
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppTheme.primaryTeal,

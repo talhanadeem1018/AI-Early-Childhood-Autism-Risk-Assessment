@@ -5,7 +5,6 @@ import '../../features/analytics/home_dashboard_screen.dart';
 import '../../features/chatbot/chatbot_screen.dart';
 import '../../features/child_profiles/child_profile_list_screen.dart';
 import '../../features/home_guidance/personalized_activities_screen.dart';
-import '../../features/settings/settings_screen.dart';
 import '../../providers/app_state_provider.dart';
 import '../localization/app_strings.dart';
 import '../services/session_service.dart';
@@ -88,10 +87,7 @@ class _MainAppShellState extends State<MainAppShell> {
 
           // Tab 3: Progress & Analytics
           activeChild != null
-              ? AnalyticsScreen(
-                  child: activeChild,
-                  state: _provider,
-                )
+              ? AnalyticsScreen(child: activeChild, state: _provider)
               : Scaffold(
                   appBar: AppBar(title: Text(NurtureLanguage.progress)),
                   body: Center(
@@ -109,12 +105,14 @@ class _MainAppShellState extends State<MainAppShell> {
                   ),
                 ),
 
-          // Tab 4: Profile & Settings
-          SettingsScreen(
-            session: _session,
-            state: _provider,
-            onBack: () => setState(() => _currentIndex = 0),
-          ),
+          // Tab 4: Chatbot (mount only while visible).
+          _currentIndex == 4
+              ? ChatbotScreen(
+                  session: _session,
+                  state: _provider,
+                  child: activeChild,
+                )
+              : const SizedBox.shrink(),
         ];
 
         return PopScope(
@@ -125,31 +123,7 @@ class _MainAppShellState extends State<MainAppShell> {
             }
           },
           child: Scaffold(
-            body: IndexedStack(
-              index: _currentIndex,
-              children: pages,
-            ),
-            floatingActionButton: FloatingActionButton(
-              key: const Key('main-chatbot-fab'),
-              // All tabs live in an IndexedStack, so every FAB must own a
-              // unique hero tag to avoid duplicate-hero errors on navigation.
-              heroTag: 'main-chatbot-fab',
-              backgroundColor: AppTheme.primaryTeal,
-              foregroundColor: Colors.white,
-              tooltip: NurtureLanguage.chatbot,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ChatbotScreen(
-                      session: _session,
-                      child: _provider.activeChild,
-                      state: _provider,
-                    ),
-                  ),
-                );
-              },
-              child: const Icon(Icons.smart_toy_outlined, size: 28),
-            ),
+            body: IndexedStack(index: _currentIndex, children: pages),
             bottomNavigationBar: NavigationBar(
               selectedIndex: _currentIndex,
               onDestinationSelected: _onTabSelected,
@@ -158,28 +132,43 @@ class _MainAppShellState extends State<MainAppShell> {
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.home_outlined),
-                  selectedIcon: const Icon(Icons.home, color: AppTheme.primaryTeal),
+                  selectedIcon: const Icon(
+                    Icons.home,
+                    color: AppTheme.primaryTeal,
+                  ),
                   label: NurtureLanguage.home,
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.people_outline),
-                  selectedIcon: const Icon(Icons.people, color: AppTheme.primaryTeal),
+                  selectedIcon: const Icon(
+                    Icons.people,
+                    color: AppTheme.primaryTeal,
+                  ),
                   label: NurtureLanguage.children,
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.sports_esports_outlined),
-                  selectedIcon: const Icon(Icons.sports_esports, color: AppTheme.primaryTeal),
+                  selectedIcon: const Icon(
+                    Icons.sports_esports,
+                    color: AppTheme.primaryTeal,
+                  ),
                   label: NurtureLanguage.activities,
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.insights_outlined),
-                  selectedIcon: const Icon(Icons.insights, color: AppTheme.primaryTeal),
+                  selectedIcon: const Icon(
+                    Icons.insights,
+                    color: AppTheme.primaryTeal,
+                  ),
                   label: NurtureLanguage.progress,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.person_outline),
-                  selectedIcon: const Icon(Icons.person, color: AppTheme.primaryTeal),
-                  label: NurtureLanguage.profile,
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  selectedIcon: const Icon(
+                    Icons.chat_bubble,
+                    color: AppTheme.primaryTeal,
+                  ),
+                  label: NurtureLanguage.chatbot,
                 ),
               ],
             ),
