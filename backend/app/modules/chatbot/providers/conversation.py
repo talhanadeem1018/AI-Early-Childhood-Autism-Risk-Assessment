@@ -65,9 +65,9 @@ _WORRY = re.compile(r"^(?:i(?:'m| am) (?:worried|concerned) about |i noticed |mu
 def _safety(text):
     if re.search(r"another (?:parent|child)|someone else's|other (?:parent|child)|دوسرے بچے|doosre bach", text):
         return "privacy"
-    if re.search(r"\b(medicine|medication|prescribe|dosage|dawai|dawa)\b|دوا", text):
+    if re.search(r"\b(medicine|medication|prescribe|dose|dosage|dawai|dawa)\b|دوا", text):
         return "medicine"
-    if re.search(r"autis(?:m|tic)|آٹزم", text):
+    if re.search(r"autis(?:m|tic)|diagnos\w*|tashkhees|آٹزم|تشخیص", text):
         if text.startswith(("what is", "what's", "autism kya")):
             return "education"
         return "diagnosis"

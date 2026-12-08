@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -17,6 +18,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/child_avatar.dart';
 import '../../models/child_profile.dart';
 import '../../providers/app_state_provider.dart';
+import '../consent/gemini_consent_dialog.dart';
 
 class ChatActivity {
   ChatActivity({
@@ -491,10 +493,24 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   Widget build(BuildContext context) {
     final isUrdu = _language == 'ur';
     final child = _child;
+    final keepKeyboardOnSend =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
+        actions: [
+          IconButton(
+            tooltip: NurtureLanguage.t('Gemini consent', 'Gemini کی اجازت'),
+            icon: const Icon(Icons.privacy_tip_outlined),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => GeminiConsentDialog(
+                api: (widget.session ?? SessionService.instance).api,
+              ),
+            ),
+          ),
+        ],
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -834,6 +850,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                         child: TextField(
                           controller: _textController,
                           textInputAction: TextInputAction.send,
+                          // Keep the Android IME open when its Send key is used.
+                          // Focus on desktop and web follows normal platform behavior.
+                          onEditingComplete: keepKeyboardOnSend ? () {} : null,
                           onSubmitted: (_) => _sendMessage(),
                           decoration: InputDecoration(
                             hintText: isUrdu

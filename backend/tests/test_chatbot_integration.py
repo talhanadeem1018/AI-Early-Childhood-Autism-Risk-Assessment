@@ -142,6 +142,9 @@ class _Query:
         self.filters.append((column, str(value)))
         return self
 
+    def is_(self, column, value):
+        return self.eq(column, None if value == "null" else value)
+
     def order(self, column, desc=False):
         self.order_by = (column, desc)
         return self

@@ -45,7 +45,6 @@ _ROMAN_URDU_MARKERS: Final[frozenset[str]] = frozenset(
         "kahan",
         "hai",
         "hain",
-        "he",
         "nahi",
         "nahin",
         "hai.",
@@ -58,6 +57,10 @@ _ROMAN_URDU_MARKERS: Final[frozenset[str]] = frozenset(
         "bata",
         "mujhe",
         "mujhay",
+        "bolta",
+        "bolti",
+        "chalta",
+        "khail",
         "mera",
         "meri",
         "hamara",
@@ -95,6 +98,18 @@ _ROMAN_URDU_MARKERS: Final[frozenset[str]] = frozenset(
         "wali",
     }
 )
+
+_ROMAN_URDU_MARKERS = _ROMAN_URDU_MARKERS.union("""
+aslam asslam assalam alikum alaikum alaykum
+salam salaam walikum walaikum waleikum aoa
+haal kese kaisy kesay kesa kesi
+mujy muje mujhy apko apka apki
+btao btay btain bataen
+kardo krdo krna krta krti
+smj smjh samjh samjhao
+nai nhi ashary ishary isharay
+shukria shukriya
+""".split())
 
 _WORD = re.compile(r"[a-z']+")
 

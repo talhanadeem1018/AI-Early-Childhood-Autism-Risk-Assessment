@@ -33,6 +33,10 @@ path.
 Files 4 and 5 are independent of each other; 5 can run before 4 if preferred.
 File 5 is independent of 1–3.
 
+Apply `20261208_chatbot_gemini_consent.sql` after file 5 to enable the optional
+Gemini consent control. Existing accounts have no opt-in. The chatbot processes
+turns locally if the new consent fields cannot be read.
+
 ## Dependencies and conflicts reviewed
 
 - **2 → 3 (hard dependency, documented in file 3).**

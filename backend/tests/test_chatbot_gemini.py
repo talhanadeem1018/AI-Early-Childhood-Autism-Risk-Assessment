@@ -19,6 +19,38 @@ from app.modules.chatbot import activities as activities_module
 from app.modules.chatbot import service as chatbot_service
 from app.modules.chatbot.providers.deterministic_provider import DeterministicProvider
 from app.modules.chatbot.providers.gemini_provider import GeminiProvider
+from app.modules.chatbot.providers import gemini_provider
+
+
+def test_slow_attempt_leaves_time_for_retry(monkeypatch, caplog):
+    clock = 0.0
+    timeouts = []
+
+    def generate_content(**kwargs):
+        nonlocal clock
+        http_options = kwargs["config"]["http_options"]
+        timeout = http_options["timeout"]
+        assert int(http_options["headers"]["X-Server-Timeout"]) >= 10
+        timeouts.append(timeout)
+        if len(timeouts) == 1:
+            clock += timeout / 1000
+            raise TimeoutError("private diagnostic sentinel")
+        return SimpleNamespace(text='{"reply":"Try taking turns with a toy."}')
+
+    monkeypatch.setattr(gemini_provider.settings, "CHATBOT_GEMINI_MAX_RETRIES", 2)
+    monkeypatch.setattr(gemini_provider.settings, "CHATBOT_GEMINI_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr(gemini_provider, "time", SimpleNamespace(
+        monotonic=lambda: clock, sleep=lambda _: None,
+    ))
+    caplog.set_level("INFO", logger="app.chatbot.gemini")
+    provider = GeminiProvider()
+    provider._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    response, reason = provider._generate_with_retries("fictional prompt", 20, {})
+    assert response["reply"] == "Try taking turns with a toy."
+    assert not reason
+    assert timeouts == [10000, 10000]
+    assert "transport_error" in caplog.text
+    assert "private diagnostic sentinel" not in caplog.text
 
 PARENT = "parent-1"
 CHILD = "child-1"

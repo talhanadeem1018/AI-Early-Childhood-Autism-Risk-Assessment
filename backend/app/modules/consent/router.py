@@ -12,11 +12,19 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from app.modules.auth.dependencies import get_current_parent, security
 from fastapi.security import HTTPAuthorizationCredentials
 from app.modules.children.service import get_parent_supabase_client
+from app.modules.consent.gemini import (
+    GEMINI_CONSENT_NOTICE,
+    GEMINI_CONSENT_NOTICE_UR,
+    GEMINI_CONSENT_VERSION,
+    gemini_consent_active,
+    general_consent_active,
+    read_gemini_consent,
+)
 
 router = APIRouter(prefix="/consent", tags=["Consent"])
 
@@ -46,6 +54,66 @@ class ConsentAcceptRequest(BaseModel):
                 f"can be recorded (missing: {', '.join(missing)})."
             )
         return self
+
+
+class GeminiConsentRequest(BaseModel):
+    enabled: StrictBool
+    consent_version: str = Field(max_length=20)
+
+
+def _gemini_terms(row):
+    return {
+        "success": True,
+        "data": {
+            "enabled": gemini_consent_active(row),
+            "consent_version": GEMINI_CONSENT_VERSION,
+            "notice": GEMINI_CONSENT_NOTICE,
+            "notice_ur": GEMINI_CONSENT_NOTICE_UR,
+        },
+    }
+
+
+@router.get("/chatbot-gemini", summary="Read optional Gemini consent and its terms")
+def get_gemini_consent(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    parent=Depends(get_current_parent),
+):
+    try:
+        client = get_parent_supabase_client(credentials.credentials)
+        return _gemini_terms(read_gemini_consent(client, str(parent.id)))
+    except Exception:
+        raise HTTPException(503, "Gemini consent is temporarily unavailable.") from None
+
+
+@router.post("/chatbot-gemini", summary="Opt in to Gemini processing or revoke consent")
+def set_gemini_consent(
+    request: GeminiConsentRequest,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    parent=Depends(get_current_parent),
+):
+    if request.enabled and request.consent_version != GEMINI_CONSENT_VERSION:
+        raise HTTPException(409, "Review the current Gemini consent notice before opting in.")
+    try:
+        client = get_parent_supabase_client(credentials.credentials)
+        parent_id = str(parent.id)
+        values = {
+            "gemini_consent_at": _utc_now() if request.enabled else None,
+            "gemini_consent_version": GEMINI_CONSENT_VERSION if request.enabled else None,
+        }
+        query = client.table("parent_consents").update(values).eq("parent_id", parent_id)
+        if request.enabled:
+            row = read_gemini_consent(client, parent_id)
+            if not general_consent_active(row):
+                raise HTTPException(409, "Accept the app's parental consent before opting in to Gemini.")
+            query = query.eq("accepted_at", row["accepted_at"]).eq("general_consent", True).is_("withdrawn_at", "null")
+        result = query.execute()
+        if request.enabled and not result.data:
+            raise HTTPException(409, "Parental consent changed. Review consent and try again.")
+        return _gemini_terms(result.data[0] if result.data else {})
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(503, "Gemini consent could not be saved.") from None
 
 
 def _utc_now() -> str:

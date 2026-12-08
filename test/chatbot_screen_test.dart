@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nurture_steps/core/localization/app_strings.dart';
+import 'package:nurture_steps/core/services/api_client.dart';
 import 'package:nurture_steps/core/services/session_service.dart';
 import 'package:nurture_steps/features/chatbot/chatbot_screen.dart';
 import 'package:nurture_steps/models/child_profile.dart';
@@ -102,6 +103,53 @@ void main() {
     await NurtureLanguage.setLanguage('en');
   });
 
+  testWidgets('Gemini consent requires an explicit opt-in and supports revocation', (tester) async {
+    var enabled = false;
+    final changes = <bool>[];
+    final httpClient = MockClient((request) async {
+      expect(request.url.path, '/api/v1/consent/chatbot-gemini');
+      expect(request.headers['authorization'], 'Bearer test-token');
+      if (request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['consent_version'], '1.0');
+        enabled = body['enabled'] as bool;
+        changes.add(enabled);
+      }
+      return http.Response(jsonEncode({
+        'success': true,
+        'data': {
+          'enabled': enabled,
+          'consent_version': '1.0',
+          'notice': 'Optional permission for reduced Gemini processing.',
+        },
+      }), 200);
+    });
+    final session = SessionService(
+      apiClient: ApiClient(
+        baseUrl: 'https://example.test',
+        httpClient: httpClient,
+        tokenProvider: () async => 'test-token',
+      ),
+      skipSupabaseInit: true,
+      skipBootstrap: true,
+    );
+    await tester.pumpWidget(_wrap(ChatbotScreen(
+      session: session,
+      child: _child('child-1', 'Test Child'),
+    )));
+    await tester.tap(find.byTooltip('Gemini consent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Permission off'), findsOneWidget);
+    expect(changes, isEmpty);
+    await tester.tap(find.text('Allow Gemini'));
+    await tester.pumpAndSettle();
+    expect(find.text('Permission granted'), findsOneWidget);
+    await tester.tap(find.text('Revoke'));
+    await tester.pumpAndSettle();
+    expect(find.text('Permission off'), findsOneWidget);
+    expect(changes, [true, false]);
+  });
+
   testWidgets('opens on the selected child with a fresh greeting', (tester) async {
     final requests = <String>[];
     final client = MockClient((request) async {
@@ -113,10 +161,27 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.textContaining('Ayesha'), findsWidgets);
-    expect(find.textContaining('Welcome!'), findsOneWidget);
+    expect(find.text('How can I help you?'), findsOneWidget);
     expect(find.text('Saved greeting from backend'), findsNothing);
     expect(requests, isEmpty);
   });
+
+  testWidgets('Android chat opens the IME on tap and keeps it on Send', (tester) async {
+    await tester.pumpWidget(_wrap(ChatbotScreen(
+      session: await _session(),
+      child: _child('child-1', 'Test Child'),
+      httpClient: MockClient((_) async => _reply('Try taking turns.')),
+    )));
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.enterText(find.byType(TextField), 'How can we take turns?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(find.text('Try taking turns.'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('sends child_id and renders reply with activity link', (tester) async {
     final session = await _session();
@@ -345,27 +410,8 @@ void main() {
 
     final session = await _session();
     final client = MockClient((request) async {
-      if (request.url.path.contains('/history/')) {
-        return http.Response(
-          jsonEncode([
-            {
-              "id": "m1",
-              "conversation_id": "c1",
-              "role": "assistant",
-              "message_type": "text",
-              "content": "اردو جواب",
-              "language": "ur",
-              "metadata": <String, dynamic>{},
-              "status": "sent",
-              "created_at": "2026-01-01T00:00:00Z",
-            }
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }
-      return http.Response('[]', 200,
-          headers: {'content-type': 'application/json'});
+      expect(request.url.path, '/api/v1/chatbot/message');
+      return _reply('اردو جواب', fields: {'language': 'ur'});
     });
 
     await tester.pumpWidget(
@@ -379,6 +425,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _send(tester, 'گھریلو سرگرمیاں بتائیں');
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('copy-response')));
     await tester.pumpAndSettle();
 

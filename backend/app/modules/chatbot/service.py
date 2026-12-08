@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import threading
 import hashlib
+import logging
+import re
 from contextlib import contextmanager
 from collections import OrderedDict
 import uuid
@@ -34,7 +36,10 @@ from app.modules.chatbot import activities as activities_module
 from app.modules.chatbot.context import ChatbotContextManager
 from app.modules.chatbot.deterministic_summary import DeterministicSummary, is_malformed
 from app.modules.chatbot.explanations import disclaimer
-from app.modules.chatbot.language import detect_language, normalise_language
+from app.modules.chatbot.external_context import build_external_context, project_text
+from app.modules.chatbot.language import detect_language, explicit_language, normalise_language
+from app.modules.chatbot.parent_guidance import practical_request
+from app.modules.chatbot.providers.conversation import normalise
 from app.modules.chatbot.providers.base import ChatbotProvider
 from app.modules.chatbot.privacy import chatbot_request
 from app.modules.chatbot.providers.deterministic_provider import DeterministicProvider
@@ -47,7 +52,10 @@ from app.modules.chatbot.schemas import (
     ChatMessageResponse,
 )
 from app.modules.auth.dependencies import get_current_parent, security
+from app.modules.consent.gemini import has_gemini_consent
 from app.supabase_client import ServiceRoleNotConfiguredError
+
+logger = logging.getLogger(__name__)
 
 class ChatbotRoute(APIRoute):
     def get_route_handler(self):
@@ -176,17 +184,23 @@ def _create_provider() -> ChatbotProvider:
     provider = (settings.CHATBOT_PROVIDER or "mock").strip().lower()
     if provider == "gemini":
         if not settings.GOOGLE_API_KEY:
+            logger.info("Chatbot provider selection: deterministic (gemini_key_missing)")
             # No key configured: degrade to the deterministic responder rather
             # than failing the request.
             return DeterministicProvider()
         try:
             from app.modules.chatbot.providers.gemini_provider import GeminiProvider
 
-            return GeminiProvider()
+            selected = GeminiProvider()
+            logger.info("Chatbot provider selection: gemini")
+            return selected
         except Exception:
+            logger.warning("Chatbot provider selection: deterministic (gemini_init_error)")
             return DeterministicProvider()
     if provider == "deterministic":
+        logger.info("Chatbot provider selection: deterministic")
         return DeterministicProvider()
+    logger.info("Chatbot provider selection: mock")
     return MockProvider()
 
 
@@ -366,9 +380,9 @@ def chat_message(
     token = credentials.credentials
     parent_id = str(parent.id)
 
-    message_language = detect_language(request.message) or normalise_language(
-        request.language
-    )
+    message_language = detect_language(request.message)
+    if message_language == "en" and not explicit_language(request.message):
+        message_language = normalise_language(request.language)
     provider = _create_provider()
 
     # Server-controlled synthetic demo mode: open-ended Gemini conversation on
@@ -382,13 +396,146 @@ def chat_message(
         with _one_turn(key):
             return _demo_reply(request, provider, message_language, key)
 
-    # Open-ended external processing is confined to the synthetic demo above.
-    if getattr(provider, "source", "") == "gemini":
-        provider = DeterministicProvider()
-
     _verify_child_ownership(request.child_id, parent_id, token)
     with _one_turn((parent_id, request.child_id)):
         return _real_reply(request, token, parent_id, provider, message_language)
+
+
+_LOCAL_TOPICS = {"app_navigation", "name", "age", "record", "concerns",
+                 "privacy", "medicine", "diagnosis", "education"}
+_RECORD_REQUEST = re.compile(
+    r"\b(?:score|percentage|questionnaire|assessment|pdf|report|results?|diagnos\w*|autis\w*|"
+    r"medication|medicine|dose|diagnose|dawai|dawa|tashkhees|natij\w*)\b"
+    r"|اسکور|اسیسمنٹ|نتیجہ|نتائج|رپورٹ|تشخیص|آٹزم|دوا"
+)
+_UNSAFE_MODEL_PROSE = re.compile(
+    r"\d|https?://|www\.|@|%|"
+    r"\b(?:diagnos\w*|autis\w*|prescri\w*|dosage|medicin\w*|dawai|tashkhees|"
+    r"score\w*|probabilit\w*|assessments?|screening|risk\s+level)\b"
+    r"|تشخیص|آٹزم|دوا|اسکور|اسیسمنٹ|نتیجہ|نتائج",
+    re.I,
+)
+_RECORD_FOLLOW_UP = re.compile(
+    r"(?:yes|no|why|why is that|what does (?:that|it) mean|tell me more|"
+    r"haan|han|ji|nahi|kyun|aur batao|ہاں|نہیں|کیوں|مزید بتائیں)"
+)
+
+
+def _generate_real_turn(request, token, parent_id, provider, context, language):
+    query = request.message.casefold()
+
+    profile_request = re.search(
+        r"what do you know about my child|tell me about my child|"
+        r"(?:bach\w*|child).*(?:bar[ey]|baar[ey]).*(?:jant\w*|jaant\w*|pata|pta)|"
+        r"(?:bach\w*).*(?:naam|umar|age)\s*(?:kia|kya)|"
+        r"میرے بچے کے بارے میں.*(?:جانتے|معلوم)",
+        query,
+    )
+
+    if profile_request:
+        name = context.get("child_name") or "Child"
+        age = context.get("age_display") or "Unknown"
+        latest = context.get("latest_assessment") or {}
+        concern = latest.get("concern") or {}
+        level = concern.get("level") or latest.get("concern_level")
+        count = context.get("assessment_history_count") or 0
+
+        if language == "roman_ur":
+            reply = (
+                f"Aap ke bachay ka naam {name} hai aur umar {age} hai. "
+                f"Ab tak {count} assessments record hui hain."
+            )
+            if level:
+                reply += f" Latest assessment ka concern level {level} hai."
+            reply += " Main available records ki bunyaad par aap ki madad kar sakta hoon."
+        elif language == "ur":
+            reply = (
+                f"آپ کے بچے کا نام {name} ہے اور عمر {age} ہے۔ "
+                f"اب تک {count} اسیسمنٹ ریکارڈ ہوئی ہیں۔"
+            )
+            if level:
+                reply += f" تازہ ترین اسیسمنٹ کی تشویش کی سطح {level} ہے۔"
+        else:
+            reply = (
+                f"Your child's name is {name}, and their age is {age}. "
+                f"There are {count} recorded assessments."
+            )
+            if level:
+                reply += f" The latest recorded concern level is {level}."
+            reply += " I can help you understand these records."
+
+        return {
+            "reply": reply,
+            "language": language,
+            "response_source": "deterministic",
+            "recommended_activity_ids": [],
+            "follow_up_question": None,
+            "safety_notice": disclaimer(language),
+            "_topic": {"kind": "record"},
+        }
+
+    if getattr(provider, "source", "") != "gemini":
+        try:
+            return provider.reply(request.message, context, request.child_id, language)
+        except Exception:
+            return DeterministicProvider().reply(request.message, context, request.child_id, language)
+
+    local = DeterministicProvider().reply(request.message, context, request.child_id, language)
+    if not settings.CHATBOT_EXTERNAL_DATA_ENABLED:
+        logger.info("Chatbot local processing: external_disabled")
+        return local
+    topic = (local.get("_topic") or {}).get("kind")
+    text = normalise(request.message)
+    if topic in _LOCAL_TOPICS or (_RECORD_REQUEST.search(text) and not practical_request(text)):
+        logger.info("Chatbot local processing: protected_intent")
+        return local
+    previous = next(
+        (row for row in reversed(context["conversation_history"]) if row.get("role") == "assistant"),
+        {},
+    )
+    if (previous.get("topic") or {}).get("kind") in _LOCAL_TOPICS | {"assessment", "domain"}:
+        if _RECORD_FOLLOW_UP.fullmatch(text) or (
+            explicit_language(request.message) and not practical_request(text)
+        ):
+            logger.info("Chatbot local processing: protected_follow_up")
+            return local
+    projected = project_text(request.message, context.get("child_name"))
+    if not projected:
+        logger.info("Chatbot local processing: empty_projection")
+        return local
+    age = context.get("current_age_months")
+    catalog = _activity_catalog(age) if type(age) is int else []
+    external = build_external_context(context, catalog)
+    if not has_gemini_consent(token, parent_id):
+        logger.info("Chatbot local processing: consent_inactive_or_unavailable")
+        return local
+    try:
+        raw = provider.reply(projected, external, "", language)
+        model = ChatAssistantResponse.model_validate(raw)
+        all_prose = " ".join((model.reply, model.follow_up_question or ""))
+        if model.response_source != "gemini":
+            logger.info("Chatbot local processing: gemini_adapter_fallback")
+            return local
+        if not model.reply.strip() or model.referenced_assessment_ids or _UNSAFE_MODEL_PROSE.search(all_prose):
+            logger.info("Chatbot local processing: unsafe_or_ungrounded_prose")
+            return local
+        approved_ids = {item["id"] for item in catalog}
+        if any(activity not in approved_ids for activity in model.recommended_activity_ids):
+            logger.info("Chatbot local processing: unapproved_activity")
+            return local
+        return {
+            "reply": model.reply,
+            "language": language,
+            "follow_up_question": model.follow_up_question,
+            "recommended_activity_ids": model.recommended_activity_ids[:settings.CHATBOT_MAX_ACTIVITY_RECOMMENDATIONS],
+            "response_source": "gemini",
+        }
+    except ValidationError:
+        logger.info("Chatbot local processing: invalid_gemini_response")
+        return local
+    except Exception:
+        logger.warning("Chatbot local processing: gemini_reply_error")
+        return local
 
 
 def _real_reply(request, token, parent_id, provider, message_language):
@@ -424,9 +571,8 @@ def _real_reply(request, token, parent_id, provider, message_language):
         request.child_id, token, parent_id
     )
 
-    # Local providers receive bounded recent conversation history (never sent to
-    # an external provider) so short replies like "yes" resolve against the
-    # pending assistant question.
+    # Keep the source transcript local. The external payload is derived later
+    # from the bounded, completed turns of this conversation.
     recent = repository.get_recent_history(
         conversation_id, token, parent_id, limit=settings.CHATBOT_MAX_HISTORY
     )
@@ -457,23 +603,7 @@ def _real_reply(request, token, parent_id, provider, message_language):
     local_context["conversation_history"] = conversation_history
     local_context["pending_follow_up"] = pending_follow_up
 
-    # Local replies can quote names, questionnaire answers and concerns.
-    # Keep the real child's conversation transcript inside the backend.
-    try:
-        raw = provider.reply(
-            message=request.message,
-            context=local_context,
-            child_id=request.child_id,
-            language=message_language,
-        )
-    except Exception:
-        # Any provider failure degrades to the deterministic responder.
-        raw = DeterministicProvider().reply(
-            message=request.message,
-            context=local_context,
-            child_id=request.child_id,
-            language=message_language,
-        )
+    raw = _generate_real_turn(request, token, parent_id, provider, local_context, message_language)
 
     request_id = request.request_id or uuid.uuid4()
     response = _normalise_response(

@@ -13,7 +13,9 @@ from typing import Any
 
 from app.modules.chatbot import activities as activities_module
 from app.modules.chatbot import explanations
+from app.modules.chatbot.app_guidance import app_navigation_reply
 from app.modules.chatbot.language import normalise_language
+from app.modules.chatbot.parent_guidance import everyday_guidance, practical_request
 from app.modules.chatbot.providers.base import ChatbotProvider
 from app.modules.chatbot.providers.recorded_answers import recorded_reply
 from app.modules.chatbot.providers import conversation
@@ -200,6 +202,21 @@ class DeterministicProvider(ChatbotProvider):
 
         response = _base(lang, "")
 
+        if not conversation._safety(text):
+            navigation = app_navigation_reply(text, lang)
+            if navigation:
+                response.update(
+                    reply=navigation,
+                    referenced_assessment_ids=referenced,
+                    _topic={"kind": "app_navigation"},
+                )
+                return response
+            if practical_request(text) and not any(word in text for word in ("activit", "sargarmi", "سرگرمی")):
+                guidance = everyday_guidance(text, lang)
+                if guidance:
+                    response.update(guidance)
+                    return response
+
         turn = conversation.contextual_reply(message, text, context, latest, lang, _activity_cards)
         if turn is not None:
             response.update(turn)
@@ -360,11 +377,18 @@ class DeterministicProvider(ChatbotProvider):
             response["safety_notice"] = explanations.disclaimer(lang)
             return response
 
-        if not any(w in text for w in ("child", "result", "assess", "concern", "bacha", "bachay", "بچ", "نتیج")):
+        asks_about_results = text in ("how is my child", "how is my child doing") or any(
+            word in text for word in ("result", "assess", "نتیج", "اسیسمنٹ")
+        )
+        if not asks_about_results or practical_request(text):
+            guidance = everyday_guidance(text, lang)
+            if guidance:
+                response.update(guidance)
+                return response
             response["reply"] = explanations._pick({
-                "en": "Could you say a little more? I can help with an assessment, a developmental area, or an activity.",
-                "ur": "کچھ اور بتائیں۔ میں اسیسمنٹ، نشوونما یا سرگرمی کے بارے میں مدد کر سکتا ہوں۔",
-                "roman_ur": "Thora aur batayein. Main assessment, nashonuma ya activity mein madad kar sakta hoon.",
+                "en": "Could you tell me what you’ve noticed or what you’d like to try at home? A recent example would help.",
+                "ur": "آپ نے کیا دیکھا، یا گھر پر کیا آزمانا چاہتے ہیں؟ کوئی حالیہ مثال بتا دیں تو مدد ملے گی۔",
+                "roman_ur": "Aap ne kya dekha, ya ghar par kya try karna chahte hain? Koi haal ki misaal bata dein.",
             }, lang)
             response["safety_notice"] = explanations.disclaimer(lang)
             return response
