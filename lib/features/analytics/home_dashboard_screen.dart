@@ -196,9 +196,9 @@ class HomeDashboardScreen extends StatelessWidget {
                           ),
                           value: latestAssessment == null
                               ? NurtureLanguage.t('Not done', 'مکمل نہیں')
-                              : latestAssessment.concernLevel
-                                    .replaceAll('_', ' ')
-                                    .toUpperCase(),
+                              : _localizedDashboardLevel(
+                                  latestAssessment.concernLevel,
+                                ),
                           subtitle: latestAssessment == null
                               ? NurtureLanguage.t('Tap to start', 'شروع کریں')
                               : (latestAssessment.concernPercentage != null
@@ -236,8 +236,14 @@ class HomeDashboardScreen extends StatelessWidget {
                         _ResponsiveTiles(
                           children: [
                             _MetricTile(
-                              title: 'Today Screen Time',
-                              value: '${todayScreenMins}m',
+                              title: NurtureLanguage.t(
+                                'Today Screen Time',
+                                'آج کا اسکرین ٹائم',
+                              ),
+                              value: NurtureLanguage.t(
+                                '${todayScreenMins}m',
+                                '$todayScreenMins منٹ',
+                              ),
                               subtitle: 'WHO limit: ${guideline['limit']}m/day',
                               color: guideline['exceeds'] == true
                                   ? AppTheme.moderateColor
@@ -254,12 +260,21 @@ class HomeDashboardScreen extends StatelessWidget {
                               ),
                             ),
                             _MetricTile(
-                              title: 'Recent Observation',
+                              title: NurtureLanguage.t(
+                                'Recent Observation',
+                                'حالیہ مشاہدہ',
+                              ),
                               value: latestObs == null
-                                  ? 'None yet'
+                                  ? NurtureLanguage.t(
+                                      'None yet',
+                                      'ابھی کوئی نہیں',
+                                    )
                                   : '${latestObs.attentionProxyScore.toStringAsFixed(0)}%',
                               subtitle: latestObs == null
-                                  ? 'Guided camera'
+                                  ? NurtureLanguage.t(
+                                      'Guided camera',
+                                      'رہنمائی کے ساتھ کیمرہ',
+                                    )
                                   : latestObs.engagementLevel.toUpperCase(),
                               color: AppTheme.gentlePurple,
                               icon: Icons.videocam_outlined,
@@ -274,9 +289,12 @@ class HomeDashboardScreen extends StatelessWidget {
                               ),
                             ),
                             _MetricTile(
-                              title: 'Home Activities',
+                              title: NurtureLanguage.t(
+                                'Home Activities',
+                                'گھریلو سرگرمیاں',
+                              ),
                               value: '$completedCount / ${activities.length}',
-                              subtitle: 'Completed',
+                              subtitle: NurtureLanguage.t('Completed', 'مکمل'),
                               color: AppTheme.lowColor,
                               icon: Icons.extension_outlined,
                               onTap: () => Navigator.push(
@@ -307,9 +325,11 @@ class HomeDashboardScreen extends StatelessWidget {
                             _ModuleNavCard(
                               icon: Icons.quiz_outlined,
                               color: AppTheme.primaryTeal,
-                              title: 'Assessment',
-                              subtitle:
-                                  'One-question-at-a-time age-appropriate screening & history',
+                              title: NurtureLanguage.t('Assessment', 'اسیسمنٹ'),
+                              subtitle: NurtureLanguage.t(
+                                'One-question-at-a-time age-appropriate screening & history',
+                                'عمر کے مطابق سوالات اور اسیسمنٹ کی تاریخ',
+                              ),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -323,9 +343,14 @@ class HomeDashboardScreen extends StatelessWidget {
                             _ModuleNavCard(
                               icon: Icons.face_retouching_natural_outlined,
                               color: AppTheme.gentlePurple,
-                              title: 'AI Observation',
-                              subtitle:
-                                  'On-device Google ML Kit guided play observation (no video stored)',
+                              title: NurtureLanguage.t(
+                                'AI Observation',
+                                'اے آئی مشاہدہ',
+                              ),
+                              subtitle: NurtureLanguage.t(
+                                'On-device Google ML Kit guided play observation (no video stored)',
+                                'گوگل ایم ایل کٹ کے ذریعے کھیل کا مشاہدہ، ویڈیو محفوظ نہیں ہوتی',
+                              ),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -339,9 +364,14 @@ class HomeDashboardScreen extends StatelessWidget {
                             _ModuleNavCard(
                               icon: Icons.schedule_rounded,
                               color: AppTheme.softBlue,
-                              title: 'Screen Time',
-                              subtitle:
-                                  'Log daily usage, view history & WHO age-based trend alerts',
+                              title: NurtureLanguage.t(
+                                'Screen Time',
+                                'اسکرین ٹائم',
+                              ),
+                              subtitle: NurtureLanguage.t(
+                                'Log daily usage, view history & WHO age-based trend alerts',
+                                'روزانہ استعمال، سابقہ ریکارڈ اور عمر کے مطابق عالمی ادارہ صحت کی ہدایات',
+                              ),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -352,7 +382,10 @@ class HomeDashboardScreen extends StatelessWidget {
                                 ),
                               ),
                               trailingAction: IconButton(
-                                tooltip: 'Quick log screen time',
+                                tooltip: NurtureLanguage.t(
+                                  'Quick log screen time',
+                                  'اسکرین ٹائم درج کریں',
+                                ),
                                 icon: const Icon(Icons.add_circle_outline),
                                 onPressed: () => Navigator.push(
                                   context,
@@ -368,9 +401,14 @@ class HomeDashboardScreen extends StatelessWidget {
                             _ModuleNavCard(
                               icon: Icons.lightbulb_outline_rounded,
                               color: AppTheme.lowColor,
-                              title: 'Home Guidance',
-                              subtitle:
-                                  'Parent-guided play activities ranked by age & assessment needs',
+                              title: NurtureLanguage.t(
+                                'Home Guidance',
+                                'گھریلو رہنمائی',
+                              ),
+                              subtitle: NurtureLanguage.t(
+                                'Parent-guided play activities ranked by age & assessment needs',
+                                'عمر اور اسیسمنٹ کے مطابق والدین کی رہنمائی میں سرگرمیاں',
+                              ),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -384,9 +422,14 @@ class HomeDashboardScreen extends StatelessWidget {
                             _ModuleNavCard(
                               icon: Icons.insights_rounded,
                               color: AppTheme.deepTeal,
-                              title: 'Progress & Analytics',
-                              subtitle:
-                                  'Domain charts, CDC milestones, concern & screen trends',
+                              title: NurtureLanguage.t(
+                                'Progress & Analytics',
+                                'پیش رفت اور تجزیہ',
+                              ),
+                              subtitle: NurtureLanguage.t(
+                                'Domain charts, CDC milestones, concern & screen trends',
+                                'نشوونما کے چارٹس، مراحل، تشویش اور اسکرین ٹائم کے رجحانات',
+                              ),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -397,7 +440,10 @@ class HomeDashboardScreen extends StatelessWidget {
                                 ),
                               ),
                               trailingAction: IconButton(
-                                tooltip: 'CDC Milestones & Progress',
+                                tooltip: NurtureLanguage.t(
+                                  'CDC Milestones & Progress',
+                                  'نشوونما کے مراحل اور پیش رفت',
+                                ),
                                 icon: const Icon(Icons.timeline_rounded),
                                 onPressed: () => Navigator.push(
                                   context,
@@ -413,9 +459,14 @@ class HomeDashboardScreen extends StatelessWidget {
                             _ModuleNavCard(
                               icon: Icons.picture_as_pdf_outlined,
                               color: AppTheme.moderateColor,
-                              title: 'PDF Reports',
-                              subtitle:
-                                  'Generate, preview, save & share clinician-ready PDF summaries',
+                              title: NurtureLanguage.t(
+                                'PDF Reports',
+                                'پی ڈی ایف رپورٹس',
+                              ),
+                              subtitle: NurtureLanguage.t(
+                                'Generate, preview, save & share clinician-ready PDF summaries',
+                                'طبی ماہرین کے لیے پی ڈی ایف رپورٹس بنائیں، دیکھیں، محفوظ کریں اور شیئر کریں',
+                              ),
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -430,7 +481,12 @@ class HomeDashboardScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         const SizedBox(height: 12),
-                        const DisclaimerBanner(text: Disclaimers.medical),
+                        DisclaimerBanner(
+                          text: NurtureLanguage.t(
+                            Disclaimers.medical,
+                            NurtureLanguage.disclaimer,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -755,6 +811,22 @@ class _ModuleNavCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+String _localizedDashboardLevel(String level) {
+  switch (level.toLowerCase()) {
+    case 'low':
+      return NurtureLanguage.t('LOW', 'کم تشویش');
+    case 'moderate':
+      return NurtureLanguage.t('MODERATE', 'معتدل تشویش');
+    case 'high':
+      return NurtureLanguage.t('HIGH', 'زیادہ تشویش');
+    case 'insufficient_information':
+    case 'insufficient_data':
+      return NurtureLanguage.t('INSUFFICIENT INFORMATION', 'ناکافی معلومات');
+    default:
+      return level.replaceAll('_', ' ').toUpperCase();
+  }
 }
 
 String _compactAge(DateTime dob) {

@@ -126,8 +126,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
       _unavailableGuidance = qResp.guidance;
       _warnings = qResp.warnings;
       _questions = qResp.questions;
-      _options =
-          qResp.answerOptions.isNotEmpty ? qResp.answerOptions : _fallbackOptions;
+      _options = qResp.answerOptions.isNotEmpty
+          ? qResp.answerOptions
+          : _fallbackOptions;
 
       if (checkDraft && _assessmentAvailable && _questions.isNotEmpty) {
         final resume = await _provider.fetchActiveDraft(widget.child.id);
@@ -158,8 +159,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
               }
               if (!mounted) return;
               _draftId = null;
-              final firstUnanswered =
-                  _questions.indexWhere((q) => !_answers.containsKey(q.id));
+              final firstUnanswered = _questions.indexWhere(
+                (q) => !_answers.containsKey(q.id),
+              );
               _index = firstUnanswered >= 0 ? firstUnanswered : 0;
             }
           } else {
@@ -241,7 +243,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
           if (!resume.restartRequired)
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'resume'),
-              child: Text(NurtureLanguage.t('Keep Eligible Answers', 'جاری رکھیں')),
+              child: Text(
+                NurtureLanguage.t('Keep Eligible Answers', 'جاری رکھیں'),
+              ),
             ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 'discard'),
@@ -358,9 +362,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         } catch (_) {}
       }
       if (showFeedback && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(err.message)));
       }
     } catch (_) {
       // The questionnaire stays usable; the next answer retries the save.
@@ -411,9 +415,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         );
       } catch (err) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(err.toString())));
         return;
       }
     } else {
@@ -502,8 +506,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     }
 
     // Validate all required questions are answered
-    final unanswered =
-        _questions.where((item) => _answers[item.id] == null).toList();
+    final unanswered = _questions
+        .where((item) => _answers[item.id] == null)
+        .toList();
     if (unanswered.isNotEmpty) {
       final firstMissing = _questions.indexOf(unanswered.first);
       setState(() => _index = firstMissing);
@@ -545,15 +550,15 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(err.message)));
     } catch (err) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(err.toString())));
     }
   }
 
@@ -569,10 +574,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
 
       final Map<String, String>? confirmedPayload = _confirmedAnswers.isEmpty
           ? null
-          : {
-              ..._answers,
-              ..._confirmedAnswers,
-            };
+          : {..._answers, ..._confirmedAnswers};
 
       final result = await _provider.submitAssessment(
         child: widget.child,
@@ -596,14 +598,14 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
       );
     } on ApiException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(err.message)));
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(err.toString())));
     } finally {
       _submitInFlight = false;
       if (mounted) setState(() => _submitting = false);
@@ -613,13 +615,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
   Future<void> _toggleLanguage() async {
     if (_submitting) return;
     final nextLang = NurtureLanguage.isUrdu ? 'en' : 'ur';
-    final currentQid =
-        _questions.isNotEmpty ? _questions[_index].id : null;
+    final currentQid = _questions.isNotEmpty ? _questions[_index].id : null;
     await NurtureLanguage.setLanguage(nextLang);
-    await _loadQuestionnaire(
-      checkDraft: false,
-      preserveQuestionId: currentQid,
-    );
+    await _loadQuestionnaire(checkDraft: false, preserveQuestionId: currentQid);
     if (_inFollowUpStep && _answers.isNotEmpty) {
       try {
         final review = await _requestFollowUpReview(force: true);
@@ -633,10 +631,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          NurtureLanguage.t(
-            'Developmental Assessment',
-            'نشوونما کی اسیسمنٹ',
-          ),
+          NurtureLanguage.t('Developmental Assessment', 'نشوونما کی اسیسمنٹ'),
         ),
         actions: [
           TextButton(
@@ -678,65 +673,68 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.cloud_off_rounded,
-                            size: 48,
-                            color: AppTheme.textMuted,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(_error!, textAlign: TextAlign.center),
-                          const SizedBox(height: 14),
-                          FilledButton.icon(
-                            onPressed: () => _loadQuestionnaire(checkDraft: true),
-                            icon: const Icon(Icons.refresh_rounded),
-                            label: Text(NurtureLanguage.retry),
-                          ),
-                        ],
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_rounded,
+                        size: 48,
+                        color: AppTheme.textMuted,
                       ),
-                    ),
-                  )
-                : !_assessmentAvailable
-                    ? _buildNewbornGuidanceView()
-                    : _questions.isEmpty
-                        ? Center(
-                            child: Text(
-                              NurtureLanguage.t(
-                                'No questions available for this age.',
-                                'اس عمر کے لیے کوئی سوالات دستیاب نہیں ہیں۔',
-                              ),
-                            ),
-                          )
-                        : _inFollowUpStep && _followUpReview != null
-                            ? _buildFollowUpView()
-                            : _buildQuestionView(),
+                      const SizedBox(height: 12),
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: () => _loadQuestionnaire(checkDraft: true),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: Text(NurtureLanguage.retry),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : !_assessmentAvailable
+            ? _buildNewbornGuidanceView()
+            : _questions.isEmpty
+            ? Center(
+                child: Text(
+                  NurtureLanguage.t(
+                    'No questions available for this age.',
+                    'اس عمر کے لیے کوئی سوالات دستیاب نہیں ہیں۔',
+                  ),
+                ),
+              )
+            : _inFollowUpStep && _followUpReview != null
+            ? _buildFollowUpView()
+            : _buildQuestionView(),
       ),
     );
   }
 
   Widget _buildNewbornGuidanceView() {
     final guidance = _unavailableGuidance ?? const {};
-    final tips = (guidance['tips'] as List?) ??
+    final tips =
+        (guidance['tips'] as List?) ??
         (guidance['guidance_points'] as List?) ??
         const [];
-    final title = (guidance['title'] ??
-            NurtureLanguage.t(
-              'Newborn Developmental Guidance (0–1 Month)',
-              'نوزائیدہ بچوں کے لیے رہنمائی (0–1 ماہ)',
-            ))
-        .toString();
-    final summary = (guidance['summary'] ??
-            _unavailableReason ??
-            NurtureLanguage.t(
-              'Scored developmental assessment becomes available at 2 months of age.',
-              'اسکورڈ اسیسمنٹ 2 ماہ کی عمر سے دستیاب ہوتی ہے۔',
-            ))
-        .toString();
+    final title =
+        (guidance['title'] ??
+                NurtureLanguage.t(
+                  'Newborn Developmental Guidance (0–1 Month)',
+                  'نوزائیدہ بچوں کے لیے رہنمائی (0–1 ماہ)',
+                ))
+            .toString();
+    final summary =
+        (guidance['summary'] ??
+                _unavailableReason ??
+                NurtureLanguage.t(
+                  'Scored developmental assessment becomes available at 2 months of age.',
+                  'اسکورڈ اسیسمنٹ 2 ماہ کی عمر سے دستیاب ہوتی ہے۔',
+                ))
+            .toString();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(18),
@@ -754,8 +752,10 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.child_friendly_rounded,
-                            color: AppTheme.primaryTeal),
+                        const Icon(
+                          Icons.child_friendly_rounded,
+                          color: AppTheme.primaryTeal,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -797,8 +797,11 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.check_circle_outline_rounded,
-                                  size: 18, color: AppTheme.primaryTeal),
+                              const Icon(
+                                Icons.check_circle_outline_rounded,
+                                size: 18,
+                                color: AppTheme.primaryTeal,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(child: Text(tip.toString())),
                             ],
@@ -825,12 +828,14 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     final selected = _answers[question.id];
     final total = _questions.length;
     final progress = (_index + 1) / total;
-    final ageMonths = (_ageData['total_months'] as num?)?.toInt() ??
+    final ageMonths =
+        (_ageData['total_months'] as num?)?.toInt() ??
         AgeUtils.calculateAgeInMonths(widget.child.dateOfBirth);
-    final ageBand = (_ageData['age_group_label'] ??
-            _ageData['age_group'] ??
-            AgeUtils.ageBandForMonths(ageMonths))
-        .toString();
+    final ageBand =
+        (_ageData['age_group_label'] ??
+                _ageData['age_group'] ??
+                AgeUtils.ageBandForMonths(ageMonths))
+            .toString();
 
     return Column(
       children: [
@@ -923,60 +928,60 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                   Card(
                     key: ValueKey('${question.id}_${NurtureLanguage.current}'),
                     child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              children: [
-                                Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: AppTheme.mintSurface,
-                                  label: Text(
-                                    question.domain.toUpperCase(),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppTheme.primaryTeal,
-                                    ),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: AppTheme.mintSurface,
+                                label: Text(
+                                  _localizedDomain(question.domain),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.primaryTeal,
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              question.text,
-                              key: const Key('assessment-question-text'),
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
-                                height: 1.4,
-                              ),
-                            ),
-                            if (question.clarificationTip.isNotEmpty) ...[
-                              const SizedBox(height: 10),
-                              Text(
-                                '${NurtureLanguage.t('Observation tip', 'مشاہدے کا نکتہ')}: ${question.clarificationTip}',
-                                style: const TextStyle(
-                                  color: AppTheme.textMuted,
-                                  fontSize: 13,
-                                  height: 1.4,
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 20),
-                            for (final opt in _options)
-                              _OptionTile(
-                                option: opt,
-                                selected: selected == opt.value,
-                                onTap: () => _selectAnswer(opt.value),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            question.text,
+                            key: const Key('assessment-question-text'),
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textPrimary,
+                              height: 1.4,
+                            ),
+                          ),
+                          if (question.clarificationTip.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              '${NurtureLanguage.t('Observation tip', 'مشاہدے کا نکتہ')}: ${question.clarificationTip}',
+                              style: const TextStyle(
+                                color: AppTheme.textMuted,
+                                fontSize: 13,
+                                height: 1.4,
                               ),
+                            ),
                           ],
-                        ),
+                          const SizedBox(height: 20),
+                          for (final opt in _options)
+                            _OptionTile(
+                              option: opt,
+                              selected: selected == opt.value,
+                              onTap: () => _selectAnswer(opt.value),
+                            ),
+                        ],
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -1033,9 +1038,16 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                     const SizedBox(height: 10),
                     Card(
                       child: ListTile(
-                        leading: const Icon(Icons.info_outline_rounded,
-                            color: AppTheme.moderateColor),
-                        title: Text((pc['title'] ?? pc['rule'] ?? 'Notice').toString()),
+                        leading: const Icon(
+                          Icons.info_outline_rounded,
+                          color: AppTheme.moderateColor,
+                        ),
+                        title: Text(
+                          (pc['title'] ??
+                                  pc['rule'] ??
+                                  NurtureLanguage.t('Notice', 'اطلاع'))
+                              .toString(),
+                        ),
                         subtitle: Text((pc['message'] ?? '').toString()),
                       ),
                     ),
@@ -1044,7 +1056,8 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                   for (final fu in review.followUps)
                     _FollowUpCard(
                       item: fu,
-                      selectedClarification: _clarificationsByQuestion[fu.questionId],
+                      selectedClarification:
+                          _clarificationsByQuestion[fu.questionId],
                       confirmedAnswer: _confirmedAnswers[fu.questionId],
                       options: _options,
                       onClarify: (responseValue, skipped) {
@@ -1103,7 +1116,10 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                         )
                       : const Icon(Icons.check_circle_outline_rounded),
                   label: Text(
-                    NurtureLanguage.t('Submit Assessment', 'اسیسمنٹ جمع کرائیں'),
+                    NurtureLanguage.t(
+                      'Submit Assessment',
+                      'اسیسمنٹ جمع کرائیں',
+                    ),
                   ),
                 ),
               ),
@@ -1151,7 +1167,10 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                     ),
               label: Text(
                 _index == _questions.length - 1
-                    ? NurtureLanguage.t('Review & Submit', 'جائزہ لیں اور جمع کرائیں')
+                    ? NurtureLanguage.t(
+                        'Review & Submit',
+                        'جائزہ لیں اور جمع کرائیں',
+                      )
                     : NurtureLanguage.next,
               ),
             ),
@@ -1159,6 +1178,38 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         ],
       ),
     );
+  }
+}
+
+String _localizedDomain(String domain) {
+  switch (domain.toLowerCase()) {
+    case 'communication':
+      return NurtureLanguage.t('COMMUNICATION', 'ابلاغ');
+    case 'social':
+      return NurtureLanguage.t('SOCIAL', 'سماجی میل جول');
+    case 'cognitive':
+      return NurtureLanguage.t('COGNITIVE', 'ذہنی نشوونما');
+    case 'motor':
+      return NurtureLanguage.t('MOTOR', 'جسمانی حرکات');
+    case 'behavioral':
+      return NurtureLanguage.t('BEHAVIORAL', 'رویے');
+    default:
+      return domain.toUpperCase();
+  }
+}
+
+String _localizedOption(AssessmentOption option) {
+  switch (option.value) {
+    case 'usually':
+      return NurtureLanguage.t('Usually', 'اکثر');
+    case 'sometimes':
+      return NurtureLanguage.t('Sometimes', 'کبھی کبھی');
+    case 'rarely':
+      return NurtureLanguage.t('Rarely', 'شاذ و نادر');
+    case 'not_sure':
+      return NurtureLanguage.t('Not Sure', 'یقین نہیں');
+    default:
+      return option.label;
   }
 }
 
@@ -1203,10 +1254,7 @@ class _FollowUpCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               item.prompt,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -1215,10 +1263,14 @@ class _FollowUpCard extends StatelessWidget {
               children: [
                 for (final opt in item.responseOptions)
                   ChoiceChip(
-                    label: Text((opt['label'] ?? opt['value'] ?? '').toString()),
+                    label: Text(
+                      (opt['label'] ?? opt['value'] ?? '').toString(),
+                    ),
                     selected:
-                        !isSkipped && selectedResponse == opt['value']?.toString(),
-                    onSelected: (_) => onClarify(opt['value']?.toString(), false),
+                        !isSkipped &&
+                        selectedResponse == opt['value']?.toString(),
+                    onSelected: (_) =>
+                        onClarify(opt['value']?.toString(), false),
                   ),
                 if (item.allowsSkip)
                   ChoiceChip(
@@ -1242,9 +1294,10 @@ class _FollowUpCard extends StatelessWidget {
               children: [
                 for (final opt in options)
                   ChoiceChip(
-                    label: Text(opt.label),
+                    label: Text(_localizedOption(opt)),
                     selected: confirmedAnswer == opt.value,
-                    onSelected: (sel) => onConfirmAnswer(sel ? opt.value : null),
+                    onSelected: (sel) =>
+                        onConfirmAnswer(sel ? opt.value : null),
                   ),
               ],
             ),
@@ -1296,7 +1349,7 @@ class _OptionTile extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  option.label,
+                  _localizedOption(option),
                   style: TextStyle(
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     fontSize: 15,

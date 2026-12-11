@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../localization/app_strings.dart';
 import 'animated_medical_logo.dart';
 import 'interactive_medical_mascot.dart';
 
@@ -15,14 +16,11 @@ class DisclaimerBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isWarning
-        ? const Color(0xFFFFF6EA)
-        : AppTheme.mintSurface;
+    final bg = isWarning ? const Color(0xFFFFF6EA) : AppTheme.mintSurface;
     final border = isWarning
         ? const Color(0xFFE8C184)
         : AppTheme.primaryTeal.withValues(alpha: 0.28);
-    final iconColor =
-        isWarning ? AppTheme.moderateColor : AppTheme.primaryTeal;
+    final iconColor = isWarning ? AppTheme.moderateColor : AppTheme.primaryTeal;
 
     return Container(
       padding: const EdgeInsets.all(13),
@@ -35,7 +33,9 @@ class DisclaimerBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            isWarning ? Icons.medical_information_rounded : Icons.info_outline_rounded,
+            isWarning
+                ? Icons.medical_information_rounded
+                : Icons.info_outline_rounded,
             color: iconColor,
             size: 20,
           ),
@@ -80,6 +80,7 @@ class AppShellScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Directionality.of(context);
     return Scaffold(
       appBar: AppBar(
         leadingWidth: 56,
@@ -89,18 +90,17 @@ class AppShellScaffold extends StatelessWidget {
             const AnimatedMedicalLogo(size: 34),
             const SizedBox(width: 8),
             Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ],
         ),
         actions: [
           if (pendingSyncCount > 0)
             Tooltip(
-              message: '$pendingSyncCount record(s) pending sync',
+              message: NurtureLanguage.t(
+                '$pendingSyncCount record(s) pending sync',
+                '$pendingSyncCount ریکارڈز کی مطابقت پذیری باقی ہے',
+              ),
               child: InkWell(
                 onTap: onSyncTap,
                 borderRadius: BorderRadius.circular(20),
@@ -110,7 +110,10 @@ class AppShellScaffold extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     backgroundColor: const Color(0xFFFFF4E3),
                     label: Text(
-                      '$pendingSyncCount pending',
+                      NurtureLanguage.t(
+                        '$pendingSyncCount pending',
+                        '$pendingSyncCount زیر التوا',
+                      ),
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -124,7 +127,7 @@ class AppShellScaffold extends StatelessWidget {
           ...?actions,
           if (showMascot)
             const Padding(
-              padding: EdgeInsets.only(right: 12),
+              padding: EdgeInsetsDirectional.only(end: 12),
               child: Center(
                 child: InteractiveMedicalMascot(
                   size: 36,
@@ -189,10 +192,7 @@ class EmptyStateWidget extends StatelessWidget {
               ),
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
-                ),
+                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
               ],
             ],
           ),

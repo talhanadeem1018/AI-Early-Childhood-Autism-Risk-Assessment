@@ -49,9 +49,7 @@ class AgeUtils {
       return ChildAge(
         years: 0,
         months: 0,
-        days: ref.isAfter(dateOfBirth)
-            ? ref.difference(dateOfBirth).inDays
-            : 0,
+        days: ref.isAfter(dateOfBirth) ? ref.difference(dateOfBirth).inDays : 0,
         totalMonths: totalMonths < 0 ? 0 : totalMonths,
       );
     }
@@ -103,6 +101,32 @@ class AgeUtils {
       return '$years year${years == 1 ? '' : 's'} old';
     }
     return '$years y, $rem m old';
+  }
+
+  static String localizedAgeLabel(
+    DateTime dateOfBirth, {
+    bool isUrdu = false,
+    DateTime? now,
+  }) {
+    if (!isUrdu) {
+      return formatAgeLabel(dateOfBirth, now: now);
+    }
+
+    final months = calculateAgeInMonths(dateOfBirth, now: now).clamp(0, 120);
+
+    if (months < 12) {
+      return '$months ماہ';
+    }
+
+    final years = months ~/ 12;
+    final remaining = months % 12;
+
+    return remaining == 0 ? '$years سال' : '$years سال $remaining ماہ';
+  }
+
+  static String localizedAgeBand(int months, {bool isUrdu = false}) {
+    final band = ageBandForMonths(months);
+    return isUrdu ? band.replaceAll('months', 'ماہ') : band;
   }
 
   static String ageBandForMonths(int months) {

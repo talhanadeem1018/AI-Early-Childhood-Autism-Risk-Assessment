@@ -216,6 +216,7 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Directionality.of(context);
     return AppShellScaffold(
       title: NurtureLanguage.t('Add Child Profile', 'بچے کا پروفائل شامل کریں'),
       body: SingleChildScrollView(
@@ -266,13 +267,16 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
                                       'Tap to select date',
                                       'تاریخ منتخب کرنے کے لیے ٹیپ کریں',
                                     )
-                                  : '${_dob!.year}-${_dob!.month.toString().padLeft(2, '0')}-${_dob!.day.toString().padLeft(2, '0')} (${AgeUtils.formatAgeLabel(_dob!)})',
+                                  : '${_dob!.year}-${_dob!.month.toString().padLeft(2, '0')}-${_dob!.day.toString().padLeft(2, '0')} (${AgeUtils.localizedAgeLabel(_dob!, isUrdu: NurtureLanguage.isUrdu)})',
                             ),
                           ),
                         ),
                         if (_ageLoading)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            padding: const EdgeInsetsDirectional.only(
+                              top: 6,
+                              start: 4,
+                            ),
                             child: Text(
                               NurtureLanguage.t(
                                 'Checking age with the server…',
@@ -286,11 +290,14 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
                           )
                         else if (_serverAge != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            padding: const EdgeInsetsDirectional.only(
+                              top: 6,
+                              start: 4,
+                            ),
                             child: Text(
                               NurtureLanguage.t(
                                 'Server age: ${_serverAge!['total_months'] ?? 0} completed months • ${_serverAge!['age_group'] ?? ''}',
-                                'سرور کے مطابق عمر: ${_serverAge!['total_months'] ?? 0} مکمل ماہ • ${_serverAge!['age_group'] ?? ''}',
+                                'سرور کے مطابق عمر: ${_serverAge!['total_months'] ?? 0} مکمل ماہ • ${AgeUtils.normalizeAgeGroup(_serverAge!['age_group']?.toString()).replaceAll('months', 'ماہ')}',
                               ),
                               key: const Key('server-age-label'),
                               style: const TextStyle(
@@ -302,7 +309,10 @@ class _AddChildProfileScreenState extends State<AddChildProfileScreen> {
                           )
                         else if (_ageError != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            padding: const EdgeInsetsDirectional.only(
+                              top: 6,
+                              start: 4,
+                            ),
                             child: Text(
                               _ageError!,
                               style: const TextStyle(

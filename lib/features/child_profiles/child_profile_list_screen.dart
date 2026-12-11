@@ -27,7 +27,7 @@ class ChildProfileListScreen extends StatelessWidget {
     final provider = state ?? AppStateProvider.instance;
 
     return AnimatedBuilder(
-      animation: provider,
+      animation: Listenable.merge([provider, NurtureLanguage.localeNotifier]),
       builder: (context, _) {
         final children = provider.children;
         final activeId = provider.activeChild?.id;
@@ -136,7 +136,10 @@ class _ChildCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final months = AgeUtils.calculateAgeInMonths(child.dateOfBirth);
-    final band = AgeUtils.ageBandForMonths(months);
+    final band = AgeUtils.localizedAgeBand(
+      months,
+      isUrdu: NurtureLanguage.isUrdu,
+    );
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -194,7 +197,7 @@ class _ChildCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${AgeUtils.formatAgeLabel(child.dateOfBirth)} • $band',
+                      '${AgeUtils.localizedAgeLabel(child.dateOfBirth, isUrdu: NurtureLanguage.isUrdu)} • $band',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     if (child.isPendingSync)

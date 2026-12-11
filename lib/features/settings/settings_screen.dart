@@ -324,7 +324,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(backgroundColor: AppTheme.highColor),
-            child: const Text('Delete'),
+            child: Text(NurtureLanguage.delete),
           ),
         ],
       ),
@@ -351,7 +351,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextField(
                 controller: passwordController,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password'),
+                decoration: InputDecoration(
+                  labelText: NurtureLanguage.t('Password', 'پاس ورڈ'),
+                ),
               ),
               if (error != null) ...[
                 const SizedBox(height: 10),
@@ -430,7 +432,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Continue'),
+                  : Text(NurtureLanguage.continueText),
             ),
           ],
         ),
@@ -706,12 +708,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Could not load that child'),
+        title: Text(
+          NurtureLanguage.t(
+            'Could not load that child',
+            'بچے کا ڈیٹا لوڈ نہیں ہو سکا',
+          ),
+        ),
         content: Text(message, style: const TextStyle(fontSize: 13)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK'),
+            child: Text(NurtureLanguage.t('OK', 'ٹھیک ہے')),
           ),
         ],
       ),
@@ -737,19 +744,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Could not load your data'),
+        title: Text(
+          NurtureLanguage.t(
+            'Could not load your data',
+            'آپ کا ڈیٹا لوڈ نہیں ہو سکا',
+          ),
+        ),
         content: Text(error, style: const TextStyle(fontSize: 13)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('OK'),
+            child: Text(NurtureLanguage.t('OK', 'ٹھیک ہے')),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               _signOut();
             },
-            child: const Text('Sign out'),
+            child: Text(NurtureLanguage.t('Sign out', 'سائن آؤٹ')),
           ),
         ],
       ),
@@ -1128,7 +1140,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         leading: BackButton(
           onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
         ),
-        title: Text(NurtureLanguage.settings),
+        title: ValueListenableBuilder<String>(
+          valueListenable: NurtureLanguage.localeNotifier,
+          builder: (context, language, child) => Text(NurtureLanguage.settings),
+        ),
         centerTitle: true,
         backgroundColor: Theme.of(context).brightness == Brightness.light
             ? Colors.white

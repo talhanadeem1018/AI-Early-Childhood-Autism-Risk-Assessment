@@ -229,6 +229,7 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Directionality.of(context);
     return AppShellScaffold(
       title: NurtureLanguage.t(
         'Edit Child Profile',
@@ -282,13 +283,16 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
                               ),
                             ),
                             child: Text(
-                              '${_dob.year}-${_dob.month.toString().padLeft(2, '0')}-${_dob.day.toString().padLeft(2, '0')} (${AgeUtils.formatAgeLabel(_dob)})',
+                              '${_dob.year}-${_dob.month.toString().padLeft(2, '0')}-${_dob.day.toString().padLeft(2, '0')} (${AgeUtils.localizedAgeLabel(_dob, isUrdu: NurtureLanguage.isUrdu)})',
                             ),
                           ),
                         ),
                         if (_ageLoading)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            padding: const EdgeInsetsDirectional.only(
+                              top: 6,
+                              start: 4,
+                            ),
                             child: Text(
                               NurtureLanguage.t(
                                 'Checking age with the server…',
@@ -302,11 +306,14 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
                           )
                         else if (_serverAge != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            padding: const EdgeInsetsDirectional.only(
+                              top: 6,
+                              start: 4,
+                            ),
                             child: Text(
                               NurtureLanguage.t(
-                                'Server age: ${_serverAge!['total_months'] ?? 0} completed months • ${_serverAge!['age_group'] ?? ''}',
-                                'سرور کے مطابق عمر: ${_serverAge!['total_months'] ?? 0} مکمل ماہ • ${_serverAge!['age_group'] ?? ''}',
+                                'Server age: ${_serverAge!['total_months'] ?? 0} completed months • ${NurtureLanguage.isUrdu ? AgeUtils.normalizeAgeGroup(_serverAge!['age_group']?.toString()).replaceAll('months', '\u0645\u0627\u06BE') : (_serverAge!['age_group'] ?? '')}',
+                                'سرور کے مطابق عمر: ${_serverAge!['total_months'] ?? 0} مکمل ماہ • ${NurtureLanguage.isUrdu ? AgeUtils.normalizeAgeGroup(_serverAge!['age_group']?.toString()).replaceAll('months', '\u0645\u0627\u06BE') : (_serverAge!['age_group'] ?? '')}',
                               ),
                               key: const Key('server-age-label'),
                               style: const TextStyle(
@@ -318,7 +325,10 @@ class _EditChildProfileScreenState extends State<EditChildProfileScreen> {
                           )
                         else if (_ageError != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            padding: const EdgeInsetsDirectional.only(
+                              top: 6,
+                              start: 4,
+                            ),
                             child: Text(
                               _ageError!,
                               style: const TextStyle(

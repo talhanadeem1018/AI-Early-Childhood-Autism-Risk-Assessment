@@ -22,6 +22,23 @@ class AssessmentResultScreen extends StatelessWidget {
   final AssessmentRecord result;
   final AppStateProvider? state;
 
+  String _domainLabel(String domain, String? label) {
+    switch (domain.toLowerCase()) {
+      case 'communication':
+        return NurtureLanguage.t('COMMUNICATION', 'ابلاغ');
+      case 'social':
+        return NurtureLanguage.t('SOCIAL', 'سماجی میل جول');
+      case 'cognitive':
+        return NurtureLanguage.t('COGNITIVE', 'ذہنی نشوونما');
+      case 'motor':
+        return NurtureLanguage.t('MOTOR', 'جسمانی حرکات');
+      case 'behavioral':
+        return NurtureLanguage.t('BEHAVIORAL', 'رویے');
+      default:
+        return (label ?? domain.replaceAll('_', ' ')).toUpperCase();
+    }
+  }
+
   Color _levelColor(String level) {
     switch (level.toLowerCase()) {
       case 'low':
@@ -45,10 +62,7 @@ class AssessmentResultScreen extends StatelessWidget {
         return NurtureLanguage.t('High Concern', 'زیادہ تشویش');
       case 'insufficient_information':
       case 'insufficient_data':
-        return NurtureLanguage.t(
-          'Insufficient Information',
-          'ناکافی معلومات',
-        );
+        return NurtureLanguage.t('Insufficient Information', 'ناکافی معلومات');
       default:
         return level;
     }
@@ -57,7 +71,11 @@ class AssessmentResultScreen extends StatelessWidget {
   List<String> _extractStringList(dynamic value) {
     if (value is! List) return const [];
     return value
-        .map((e) => e is Map ? (e['title'] ?? e['text'] ?? e['description'] ?? e.toString()) : e.toString())
+        .map(
+          (e) => e is Map
+              ? (e['title'] ?? e['text'] ?? e['description'] ?? e.toString())
+              : e.toString(),
+        )
         .map((e) => e.toString())
         .where((e) => e.trim().isNotEmpty)
         .toList();
@@ -65,10 +83,12 @@ class AssessmentResultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Directionality.of(context);
     final color = _levelColor(result.concernLevel);
     final provider = state ?? AppStateProvider.instance;
-    final domainList =
-        result.mainDomains.isNotEmpty ? result.mainDomains : result.domains;
+    final domainList = result.mainDomains.isNotEmpty
+        ? result.mainDomains
+        : result.domains;
     final guidance = result.guidance ?? const <String, dynamic>{};
     final activities = result.ageBasedActivities ?? const <String, dynamic>{};
     final disclaimerText = result.disclaimer.isNotEmpty
@@ -143,9 +163,9 @@ class AssessmentResultScreen extends StatelessWidget {
                       Text(
                         NurtureLanguage.t(
                           'Scored answers: ${result.countedAnswers} • Not Sure excluded: ${result.notSureAnswers}'
-                          '${result.responseCoveragePercentage != null ? ' • Coverage: ${result.responseCoveragePercentage!.toStringAsFixed(0)}%' : ''}',
+                              '${result.responseCoveragePercentage != null ? ' • Coverage: ${result.responseCoveragePercentage!.toStringAsFixed(0)}%' : ''}',
                           'اسکور کیے گئے جوابات: ${result.countedAnswers} • غیر یقینی: ${result.notSureAnswers}'
-                          '${result.responseCoveragePercentage != null ? ' • کوریج: ${result.responseCoveragePercentage!.toStringAsFixed(0)}%' : ''}',
+                              '${result.responseCoveragePercentage != null ? ' • کوریج: ${result.responseCoveragePercentage!.toStringAsFixed(0)}%' : ''}',
                         ),
                         style: const TextStyle(
                           fontSize: 12.5,
@@ -172,7 +192,10 @@ class AssessmentResultScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          NurtureLanguage.t('Important Notices', 'اہم انتباہات'),
+                          NurtureLanguage.t(
+                            'Important Notices',
+                            'اہم انتباہات',
+                          ),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 6),
@@ -260,9 +283,7 @@ class AssessmentResultScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  (dom.label ??
-                                          dom.domain.replaceAll('_', ' '))
-                                      .toUpperCase(),
+                                  _domainLabel(dom.domain, dom.label),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12.5,
@@ -272,7 +293,7 @@ class AssessmentResultScreen extends StatelessWidget {
                               Text(
                                 dom.concernPercentage != null
                                     ? '${dom.concernPercentage!.toStringAsFixed(0)}%'
-                                        '${dom.isFlagged ? ' • ${NurtureLanguage.t('Focus Area', 'توجہ کا شعبہ')}' : ''}'
+                                          '${dom.isFlagged ? ' • ${NurtureLanguage.t('Focus Area', 'توجہ کا شعبہ')}' : ''}'
                                     : NurtureLanguage.t(
                                         'Insufficient data',
                                         'ناکافی ڈیٹا',
@@ -292,8 +313,10 @@ class AssessmentResultScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                             child: LinearProgressIndicator(
                               value: dom.concernPercentage != null
-                                  ? (dom.concernPercentage! / 100)
-                                      .clamp(0.0, 1.0)
+                                  ? (dom.concernPercentage! / 100).clamp(
+                                      0.0,
+                                      1.0,
+                                    )
                                   : 0.0,
                               minHeight: 8,
                               color: dom.isFlagged
@@ -358,7 +381,10 @@ class AssessmentResultScreen extends StatelessWidget {
                                   (tip['clarification_tip'] ??
                                           tip['response'] ??
                                           (tip['skipped'] == true
-                                              ? NurtureLanguage.t('Skipped', 'چھوڑ دیا گیا')
+                                              ? NurtureLanguage.t(
+                                                  'Skipped',
+                                                  'چھوڑ دیا گیا',
+                                                )
                                               : ''))
                                       .toString(),
                                   style: Theme.of(context).textTheme.bodySmall,
@@ -373,10 +399,7 @@ class AssessmentResultScreen extends StatelessWidget {
                 const SizedBox(height: 14),
               ],
 
-              DisclaimerBanner(
-                text: disclaimerText,
-                isWarning: true,
-              ),
+              DisclaimerBanner(text: disclaimerText, isWarning: true),
               const SizedBox(height: 16),
 
               if (result.id.isNotEmpty) ...[
@@ -427,10 +450,8 @@ class AssessmentResultScreen extends StatelessWidget {
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ChatbotScreen(
-                      child: child,
-                      state: provider,
-                    ),
+                    builder: (_) =>
+                        ChatbotScreen(child: child, state: provider),
                   ),
                 ),
                 icon: const Icon(Icons.smart_toy_outlined),
@@ -467,6 +488,7 @@ class _GuidanceSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Directionality.of(context);
     final summary = (guidance['summary'] ?? guidance['concern_guidance'] ?? '')
         .toString();
     final recommendations = extractList(
@@ -518,8 +540,11 @@ class _GuidanceSection extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.medical_services_outlined,
-                        size: 18, color: AppTheme.primaryTeal),
+                    const Icon(
+                      Icons.medical_services_outlined,
+                      size: 18,
+                      color: AppTheme.primaryTeal,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -539,8 +564,11 @@ class _GuidanceSection extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.check_circle_outline_rounded,
-                          size: 16, color: AppTheme.primaryTeal),
+                      const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 16,
+                        color: AppTheme.primaryTeal,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(child: Text(rec)),
                     ],
@@ -566,8 +594,11 @@ class _GuidanceSection extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.play_arrow_rounded,
-                          size: 16, color: AppTheme.softBlue),
+                      const Icon(
+                        Icons.play_arrow_rounded,
+                        size: 16,
+                        color: AppTheme.softBlue,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(child: Text(act)),
                     ],
